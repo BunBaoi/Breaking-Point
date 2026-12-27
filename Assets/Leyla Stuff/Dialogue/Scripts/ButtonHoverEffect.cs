@@ -1,77 +1,69 @@
-using UnityEngine;
 using TMPro;
+using UnityEngine;
 using UnityEngine.EventSystems;
 
-public class ButtonHoverEffect : MonoBehaviour, IPointerEnterHandler, IPointerExitHandler, IPointerDownHandler, IPointerUpHandler
+public class ButtonHoverEffect : MonoBehaviour, IPointerEnterHandler, IEventSystemHandler, IPointerExitHandler, IPointerDownHandler, IPointerUpHandler
 {
-    private Vector3 originalScale;
-    private TextMeshProUGUI buttonText;
-    public Color originalColor;
+	private Vector3 originalScale;
 
-    public float hoverScaleMultiplier = 1.2f;  // Scale multiplier when hovering
-    public Color hoverColor;                   // Color when hovering
-    public Color pressedColor;                 // Color when pressing
+	private TextMeshProUGUI buttonText;
 
-    public bool isHovered = false;
+	public Color originalColor;
 
-    void Start()
-    {
-        // Store the original size and text color
-        originalScale = transform.localScale;
-        buttonText = GetComponentInChildren<TextMeshProUGUI>();
+	public float hoverScaleMultiplier = 1.2f;
 
-        if (buttonText != null)
-        {
-            originalColor = buttonText.color;
-        }
-    }
+	public Color hoverColor;
 
-    public void OnPointerEnter(PointerEventData eventData)
-    {
-        if (!isHovered)  // Only apply scale if not already scaled
-        {
-            // Change scale and text color on hover
-            transform.localScale = originalScale * hoverScaleMultiplier;
+	public Color pressedColor;
 
-            if (buttonText != null)
-            {
-                buttonText.color = hoverColor;
-            }
+	public bool isHovered;
 
-            isHovered = true;
-        }
-    }
+	private void Start()
+	{
+		originalScale = base.transform.localScale;
+		buttonText = GetComponentInChildren<TextMeshProUGUI>();
+		if (buttonText != null)
+		{
+			originalColor = buttonText.color;
+		}
+	}
 
-    public void OnPointerExit(PointerEventData eventData)
-    {
-        // Revert to original scale and color when hover ends
-        transform.localScale = originalScale;
+	public void OnPointerEnter(PointerEventData eventData)
+	{
+		if (!isHovered)
+		{
+			base.transform.localScale = originalScale * hoverScaleMultiplier;
+			if (buttonText != null)
+			{
+				buttonText.color = hoverColor;
+			}
+			isHovered = true;
+		}
+	}
 
-        if (buttonText != null)
-        {
-            buttonText.color = originalColor;
-        }
+	public void OnPointerExit(PointerEventData eventData)
+	{
+		base.transform.localScale = originalScale;
+		if (buttonText != null)
+		{
+			buttonText.color = originalColor;
+		}
+		isHovered = false;
+	}
 
-        isHovered = false;
-    }
+	public void OnPointerDown(PointerEventData eventData)
+	{
+		if (buttonText != null)
+		{
+			buttonText.color = pressedColor;
+		}
+	}
 
-    public void OnPointerDown(PointerEventData eventData)
-    {
-        // Change text color to pressed color when button is pressed
-        if (buttonText != null)
-        {
-            buttonText.color = pressedColor;
-        }
-    }
-
-    public void OnPointerUp(PointerEventData eventData)
-    {
-        // Revert to hover color when the button is released while hovering
-        if (buttonText != null)
-        {
-            buttonText.color = hoverColor;
-        }
-    }
+	public void OnPointerUp(PointerEventData eventData)
+	{
+		if (buttonText != null)
+		{
+			buttonText.color = hoverColor;
+		}
+	}
 }
-
-

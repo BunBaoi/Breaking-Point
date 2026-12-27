@@ -2,22 +2,19 @@ using UnityEngine;
 
 public class FaceCamera : MonoBehaviour
 {
-    private Transform playerCam;
+	private Transform playerCam;
 
-    void Start()
-    {
-        // Find the camera by its tag
-        playerCam = GameObject.FindGameObjectWithTag("PlayerCamera").transform;
-    }
+	private void Start()
+	{
+		playerCam = GameObject.FindGameObjectWithTag("PlayerCamera").transform;
+	}
 
-    void LateUpdate()
-    {
-        if (playerCam != null)
-        {
-            // Make the dialogue bubble face the player camera
-            transform.LookAt(playerCam);
-
-            transform.rotation = Quaternion.Euler(0f, transform.rotation.eulerAngles.y + 180f, 0f);
-        }
-    }
+	private void LateUpdate()
+	{
+		if (playerCam != null)
+		{
+			base.transform.LookAt(playerCam);
+			base.transform.rotation = Quaternion.Euler(0f, base.transform.rotation.eulerAngles.y + 180f, 0f);
+		}
+	}
 }

@@ -1,12 +1,19 @@
-using UnityEngine;
 using FMODUnity;
+using UnityEngine;
 
 [CreateAssetMenu(fileName = "DialogueAudio", menuName = "Dialogue/Dialogue FMOD Audio")]
 public class DialogueAudio : ScriptableObject
 {
-    public string id;
-    public EventReference[] fmodSoundEvents;
-    [Range(1, 10)] public int frequency = 1;
-    [Range(0, 5)] public float minPitch = 0f;
-    [Range(0, 5)] public float maxPitch = 1f;
+	public string id;
+
+	public EventReference[] fmodSoundEvents;
+
+	[Range(1f, 10f)]
+	public int frequency = 1;
+
+	[Range(0f, 5f)]
+	public float minPitch;
+
+	[Range(0f, 5f)]
+	public float maxPitch = 1f;
 }

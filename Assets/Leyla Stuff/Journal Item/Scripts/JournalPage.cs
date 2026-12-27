@@ -1,17 +1,17 @@
-using UnityEngine;
 using System;
+using UnityEngine;
 
 public abstract class JournalPage : ScriptableObject
 {
-    public string pageTitle;
+	public string pageTitle;
 
-    public string pageID;
+	public string pageID;
 
-    private void OnValidate()
-    {
-        if (string.IsNullOrEmpty(pageID))
-        {
-            pageID = Guid.NewGuid().ToString();
-        }
-    }
+	private void OnValidate()
+	{
+		if (string.IsNullOrEmpty(pageID))
+		{
+			pageID = Guid.NewGuid().ToString();
+		}
+	}
 }

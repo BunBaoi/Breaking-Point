@@ -1,26 +1,24 @@
-using System.Collections;
-using System.Collections.Generic;
 using UnityEngine;
 
 public class ClimbableItem : MonoBehaviour
 {
-    [Header("Climbing Item Settings")]
-    public string climbableTag = "Climbable"; // Tag for objects that can be climbed
-    public bool isClimbable = true;
+	[Header("Climbing Item Settings")]
+	public string climbableTag = "Climbable";
 
-    private void Start()
-    {
-        // Ensure the object has the climbable tag
-        gameObject.tag = climbableTag;
-    }
+	public bool isClimbable = true;
 
-    public void EnableClimbing()
-    {
-        isClimbable = true;
-    }
+	private void Start()
+	{
+		base.gameObject.tag = climbableTag;
+	}
 
-    public void DisableClimbing()
-    {
-        isClimbable = false;
-    }
+	public void EnableClimbing()
+	{
+		isClimbable = true;
+	}
+
+	public void DisableClimbing()
+	{
+		isClimbable = false;
+	}
 }

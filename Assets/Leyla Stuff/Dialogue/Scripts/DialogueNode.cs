@@ -1,28 +1,26 @@
-using UnityEngine;
+using System;
 using System.Collections.Generic;
 using FMODUnity;
-using System.Collections;
+using UnityEngine;
 
-[System.Serializable]
-public class DialogueOption
-{
-    public string optionText;
-    public DialogueTree nextDialogueTree;
-}
-
-[System.Serializable]
+[Serializable]
 public class DialogueNode
 {
-    [TextArea] public string dialogueText;
-    public DialogueAudio dialogueAudio;
+	[TextArea]
+	public string dialogueText;
 
-    public List<string> eventIds = new List<string>();
-    public List<DialogueOption> options;
+	public DialogueAudio dialogueAudio;
 
-    public string npcName;
-    public string npcTag;
+	public List<string> eventIds = new List<string>();
 
-    public bool useDialogueAudio = true;
+	public List<DialogueOption> options;
 
-    [HideInInspector] public EventReference fmodSoundEvent;
+	public string npcName;
+
+	public string npcTag;
+
+	public bool useDialogueAudio = true;
+
+	[HideInInspector]
+	public EventReference fmodSoundEvent;
 }

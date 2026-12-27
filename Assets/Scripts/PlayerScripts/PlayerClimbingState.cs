@@ -1,113 +1,105 @@
-using System.Collections;
-using System.Collections.Generic;
 using UnityEngine;
 
 public class PlayerClimbingState : MonoBehaviour
 {
-    [Header("Climbing References")]
-    public ClimbingController climbingController;
-    public PlayerMovement playerMovement;
+	[Header("Climbing References")]
+	public ClimbingController climbingController;
 
-    [Header("Climbing Input")]
-    public KeyCode leftGrabKey = KeyCode.Mouse0;
-    public KeyCode rightGrabKey = KeyCode.Mouse1;
+	public PlayerMovement playerMovement;
 
-    [Header("Climbing State")]
-    private bool isClimbing = false;
+	[Header("Climbing Input")]
+	public KeyCode leftGrabKey = KeyCode.Mouse0;
 
-    public bool canClimb = true;
+	public KeyCode rightGrabKey = KeyCode.Mouse1;
 
-    private void Start()
-    {
-        // Ensure references are set
-        if (climbingController == null)
-            climbingController = GetComponent<ClimbingController>();
+	[Header("Climbing State")]
+	private bool isClimbing;
 
-        if (playerMovement == null)
-            playerMovement = GetComponent<PlayerMovement>();
-    }
+	public bool canClimb = true;
 
-    private void Update()
-    {
-        // Only handle climbing input if canClimb is true
-        if (canClimb)
-        {
-            HandleClimbingInput();
-            UpdateClimbingState();
-        }
-        else
-        {
-            // Ensure we exit climbing state if climbing is no longer allowed
-            if (isClimbing)
-            {
-                ExitClimbingState();
-            }
-        }
-    }
+	private void Start()
+	{
+		if (climbingController == null)
+		{
+			climbingController = GetComponent<ClimbingController>();
+		}
+		if (playerMovement == null)
+		{
+			playerMovement = GetComponent<PlayerMovement>();
+		}
+	}
 
-    private void HandleClimbingInput()
-    {
-        // Left hand grab
-        if (Input.GetKeyDown(leftGrabKey))
-        {
-            bool grabbed = climbingController.TryGrab(true, "Climbable");
-            if (grabbed) isClimbing = true;
-        }
-        else if (Input.GetKeyUp(leftGrabKey))
-        {
-            climbingController.Release(true);
-        }
+	private void Update()
+	{
+		if (canClimb)
+		{
+			HandleClimbingInput();
+			UpdateClimbingState();
+		}
+		else if (isClimbing)
+		{
+			ExitClimbingState();
+		}
+	}
 
-        // Right hand grab
-        if (Input.GetKeyDown(rightGrabKey))
-        {
-            bool grabbed = climbingController.TryGrab(false, "Climbable");
-            if (grabbed) isClimbing = true;
-        }
-        else if (Input.GetKeyUp(rightGrabKey))
-        {
-            climbingController.Release(false);
-        }
-    }
+	private void HandleClimbingInput()
+	{
+		if (Input.GetKeyDown(leftGrabKey))
+		{
+			if (climbingController.TryGrab(isLeftHand: true, "Climbable"))
+			{
+				isClimbing = true;
+			}
+		}
+		else if (Input.GetKeyUp(leftGrabKey))
+		{
+			climbingController.Release(isLeftHand: true);
+		}
+		if (Input.GetKeyDown(rightGrabKey))
+		{
+			if (climbingController.TryGrab(isLeftHand: false, "Climbable"))
+			{
+				isClimbing = true;
+			}
+		}
+		else if (Input.GetKeyUp(rightGrabKey))
+		{
+			climbingController.Release(isLeftHand: false);
+		}
+	}
 
-    private void UpdateClimbingState()
-    {
-        if (isClimbing)
-        {
-            // Disable regular movement
-            playerMovement.enabled = false;
+	private void UpdateClimbingState()
+	{
+		if (isClimbing)
+		{
+			playerMovement.enabled = false;
+			if (climbingController.IsHolding())
+			{
+				climbingController.HandleClimbingMovement();
+				climbingController.UpdateHandPositions();
+			}
+			else
+			{
+				ExitClimbingState();
+			}
+		}
+	}
 
-            // Handle climbing movement
-            if (climbingController.IsHolding())
-            {
-                climbingController.HandleClimbingMovement();
-                climbingController.UpdateHandPositions();
-            }
-            else
-            {
-                // Exit climbing state
-                ExitClimbingState();
-            }
-        }
-    }
+	public void ExitClimbingState()
+	{
+		isClimbing = false;
+		climbingController.ResetClimbingState();
+		playerMovement.enabled = true;
+	}
 
-    public void ExitClimbingState()
-    {
-        isClimbing = false;
-        climbingController.ResetClimbingState();
-        playerMovement.enabled = true;
-    }
+	public void DisableClimbing()
+	{
+		canClimb = false;
+		ExitClimbingState();
+	}
 
-    // Method to disable climbing from InventoryManager
-    public void DisableClimbing()
-    {
-        canClimb = false;
-        ExitClimbingState();
-    }
-
-    // Method to re-enable climbing
-    public void EnableClimbing()
-    {
-        canClimb = true;
-    }
+	public void EnableClimbing()
+	{
+		canClimb = true;
+	}
 }

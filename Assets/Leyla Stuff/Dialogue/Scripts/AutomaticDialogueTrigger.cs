@@ -1,217 +1,185 @@
 using System.Collections;
-using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
 public class AutomaticDialogueTrigger : MonoBehaviour
 {
-    [Header("Automatic Dialogue Settings")]
-    [SerializeField] private AutomaticDialogue automaticDialogue;
-    [SerializeField] private string dialogueKey = "AutoDialogueTriggered";
-    [SerializeField] private bool triggerOnce = true; // Only trigger dialogue once
-    [SerializeField] private bool triggerOnStart = false; // Trigger when scene starts
-    [SerializeField] private bool triggerOnEnter = true; // Trigger when player enters collider
+	[Header("Automatic Dialogue Settings")]
+	[SerializeField]
+	private AutomaticDialogue automaticDialogue;
 
-    [Header("Manual Trigger Settings")]
-    [SerializeField] private bool allowManualTrigger = true; // Allow manual trigger with input
-    [SerializeField] private InputActionAsset inputActions;
-    [SerializeField] private string interactActionName = "Interact";
+	[SerializeField]
+	private string dialogueKey = "AutoDialogueTriggered";
 
-    [Header("Bool Conditions")]
-    [SerializeField] private bool checkBoolConditions = false; // Whether to check bool conditions
-    [SerializeField] private string[] requiredBoolKeysTrue; // Bool keys that must be true
-    [SerializeField] private string[] requiredBoolKeysFalse; // Bool keys that must be false
+	[SerializeField]
+	private bool triggerOnce = true;
 
-    private bool playerInRange = false;
-    private bool dialoguePlayed = false;
-    private InputAction interactAction;
-    private Coroutine autoDialogueCoroutine;
+	[SerializeField]
+	private bool triggerOnStart;
 
-    private void Awake()
-    {
-        // If inputActions is not assigned, load it from Resources
-        if (inputActions == null)
-        {
-            inputActions = Resources.Load<InputActionAsset>("Keybinds/PlayerInputs");
-            if (inputActions == null)
-            {
-                Debug.LogError("PlayerInputs asset not found in Resources/Keybinds folder!");
-            }
-        }
+	[SerializeField]
+	private bool triggerOnEnter = true;
 
-        // Load dialogue played state
-        // dialoguePlayed = PlayerPrefs.GetInt(dialogueKey, 0) == 1;
-    }
+	[Header("Manual Trigger Settings")]
+	[SerializeField]
+	private bool allowManualTrigger = true;
 
-    private void Start()
-    {
-        // Setup the interact action if needed
-        if (allowManualTrigger)
-        {
-            interactAction = inputActions.FindAction(interactActionName);
-            if (interactAction != null)
-            {
-                interactAction.Enable();
-            }
-            else
-            {
-                Debug.LogError($"Input action '{interactActionName}' not found in Input Action Asset!");
-            }
-        }
+	[SerializeField]
+	private InputActionAsset inputActions;
 
-        // Trigger dialogue on start if required
-        if (triggerOnStart && !dialoguePlayed && CanTriggerDialogue())
-        {
-            StartAutoDialogue();
-        }
-    }
+	[SerializeField]
+	private string interactActionName = "Interact";
 
-    private void OnTriggerEnter(Collider other)
-    {
-        if (other.CompareTag("Player"))
-        {
-            playerInRange = true;
+	[Header("Bool Conditions")]
+	[SerializeField]
+	private bool checkBoolConditions;
 
-            // Auto-trigger dialogue if configured to do so
-            if (triggerOnEnter && !dialoguePlayed && CanTriggerDialogue())
-            {
-                StartAutoDialogue();
-            }
-        }
-    }
+	[SerializeField]
+	private string[] requiredBoolKeysTrue;
 
-    private void OnTriggerExit(Collider other)
-    {
-        if (other.CompareTag("Player"))
-        {
-            playerInRange = false;
-        }
-    }
+	[SerializeField]
+	private string[] requiredBoolKeysFalse;
 
-    private void Update()
-    {
-        // Allow manual triggering if enabled and player is in range
-        if (allowManualTrigger && playerInRange && interactAction.triggered && !dialoguePlayed && CanTriggerDialogue())
-        {
-            StartAutoDialogue();
-        }
-    }
+	private bool playerInRange;
 
-    // Check if dialogue can be triggered based on bool conditions
-    private bool CanTriggerDialogue()
-    {
-        if (!checkBoolConditions) return false;
+	private bool dialoguePlayed;
 
-        // Check all required TRUE conditions
-        foreach (string boolKey in requiredBoolKeysTrue)
-        {
-            if (!BoolManager.Instance.GetBool(boolKey))
-            {
-                return false;
-            }
-        }
+	private InputAction interactAction;
 
-        // Check all required FALSE conditions
-        foreach (string boolKey in requiredBoolKeysFalse)
-        {
-            if (BoolManager.Instance.GetBool(boolKey))
-            {
-                return false;
-            }
-        }
+	private Coroutine autoDialogueCoroutine;
 
-        return true;
-    }
+	private void Awake()
+	{
+		if (inputActions == null)
+		{
+			inputActions = Resources.Load<InputActionAsset>("Keybinds/PlayerInputs");
+			if (inputActions == null)
+			{
+				Debug.LogError("PlayerInputs asset not found in Resources/Keybinds folder!");
+			}
+		}
+	}
 
-    // Start the automatic dialogue process
-    public void StartAutoDialogue()
-    {
-        if (automaticDialogue == null)
-        {
-            Debug.LogError("No AutomaticDialogue assigned!");
-            return;
-        }
+	private void Start()
+	{
+		if (allowManualTrigger)
+		{
+			interactAction = inputActions.FindAction(interactActionName);
+			if (interactAction != null)
+			{
+				interactAction.Enable();
+			}
+			else
+			{
+				Debug.LogError("Input action '" + interactActionName + "' not found in Input Action Asset!");
+			}
+		}
+		if (triggerOnStart && !dialoguePlayed && CanTriggerDialogue())
+		{
+			StartAutoDialogue();
+		}
+	}
 
-        dialoguePlayed = true;
+	private void OnTriggerEnter(Collider other)
+	{
+		if (other.CompareTag("Player"))
+		{
+			playerInRange = true;
+			if (triggerOnEnter && !dialoguePlayed && CanTriggerDialogue())
+			{
+				StartAutoDialogue();
+			}
+		}
+	}
 
-        if (triggerOnce)
-        {
-            // PlayerPrefs.SetInt(dialogueKey, 1);
-            // PlayerPrefs.Save();
-        }
+	private void OnTriggerExit(Collider other)
+	{
+		if (other.CompareTag("Player"))
+		{
+			playerInRange = false;
+		}
+	}
 
-        // Set the automatic dialogue flag in DialogueManager
-        DialogueManager.Instance.SetAutomaticDialogueState(true);
+	private void Update()
+	{
+		if (allowManualTrigger && playerInRange && interactAction.triggered && !dialoguePlayed && CanTriggerDialogue())
+		{
+			StartAutoDialogue();
+		}
+	}
 
-        // Start the dialogue using DialogueManager
-        if (autoDialogueCoroutine != null)
-        {
-            StopCoroutine(autoDialogueCoroutine);
-        }
+	private bool CanTriggerDialogue()
+	{
+		if (!checkBoolConditions)
+		{
+			return false;
+		}
+		string[] array = requiredBoolKeysTrue;
+		foreach (string boolName in array)
+		{
+			if (!BoolManager.Instance.GetBool(boolName))
+			{
+				return false;
+			}
+		}
+		array = requiredBoolKeysFalse;
+		foreach (string boolName2 in array)
+		{
+			if (BoolManager.Instance.GetBool(boolName2))
+			{
+				return false;
+			}
+		}
+		return true;
+	}
 
-        autoDialogueCoroutine = StartCoroutine(RunAutomaticDialogue());
-    }
+	public void StartAutoDialogue()
+	{
+		if (automaticDialogue == null)
+		{
+			Debug.LogError("No AutomaticDialogue assigned!");
+			return;
+		}
+		dialoguePlayed = true;
+		_ = triggerOnce;
+		DialogueManager.Instance.SetAutomaticDialogueState(isAutomatic: true);
+		if (autoDialogueCoroutine != null)
+		{
+			StopCoroutine(autoDialogueCoroutine);
+		}
+		autoDialogueCoroutine = StartCoroutine(RunAutomaticDialogue());
+	}
 
-    // Public method to reset the dialogue (can be called from other scripts)
-    /*public void ResetDialogue()
-    {
-        dialoguePlayed = false;
-        PlayerPrefs.SetInt(dialogueKey, 0);
-        PlayerPrefs.Save();
-    }*/
-
-    private IEnumerator RunAutomaticDialogue()
-    {
-        // Start the dialogue
-        DialogueManager.Instance.StartDialogue(automaticDialogue.DialogueTree);
-
-        // Get a reference to the DialogueManager component
-        DialogueManager dialogueManager = DialogueManager.Instance;
-
-        // Wait for the initial dialogue to appear
-        yield return new WaitForSeconds(0.5f);
-
-        // Keep advancing dialogue until it's complete
-        while (dialogueManager.IsDialogueActive())
-        {
-            // Wait until the current text is fully shown if required
-            if (automaticDialogue.WaitForFullTextBeforeProceeding)
-            {
-                // Wait until text scrolling is complete
-                while (dialogueManager.IsTextScrolling())
-                {
-                    yield return null;
-                }
-
-                // Add additional pause after text is fully shown
-                yield return new WaitForSeconds(automaticDialogue.AdditionalPauseAfterText);
-            }
-            else
-            {
-                // Otherwise just wait the specified time
-                yield return new WaitForSeconds(automaticDialogue.TimeBetweenDialogues);
-            }
-
-            // If options are visible, auto-select the first option if enabled
-            if (dialogueManager.OptionsAreVisible() && automaticDialogue.AutoSelectFirstOption)
-            {
-                // Wait before auto-selecting the option
-                yield return new WaitForSeconds(automaticDialogue.TimeBeforeAutoSelectingOption);
-
-                // Select the first option
-                dialogueManager.SelectOption(0);
-            }
-            else if (!dialogueManager.OptionsAreVisible())
-            {
-                // If no options, just advance to next dialogue
-                dialogueManager.ShowNextDialogue();
-            }
-
-            // Small wait to prevent advancing too quickly
-            yield return new WaitForSeconds(0.1f);
-        }
-
-        // Reset the automatic dialogue flag when done
-        DialogueManager.Instance.SetAutomaticDialogueState(false);
-    }
+	private IEnumerator RunAutomaticDialogue()
+	{
+		DialogueManager.Instance.StartDialogue(automaticDialogue.DialogueTree);
+		DialogueManager dialogueManager = DialogueManager.Instance;
+		yield return new WaitForSeconds(0.5f);
+		while (dialogueManager.IsDialogueActive())
+		{
+			if (automaticDialogue.WaitForFullTextBeforeProceeding)
+			{
+				while (dialogueManager.IsTextScrolling())
+				{
+					yield return null;
+				}
+				yield return new WaitForSeconds(automaticDialogue.AdditionalPauseAfterText);
+			}
+			else
+			{
+				yield return new WaitForSeconds(automaticDialogue.TimeBetweenDialogues);
+			}
+			if (dialogueManager.OptionsAreVisible() && automaticDialogue.AutoSelectFirstOption)
+			{
+				yield return new WaitForSeconds(automaticDialogue.TimeBeforeAutoSelectingOption);
+				dialogueManager.SelectOption(0);
+			}
+			else if (!dialogueManager.OptionsAreVisible())
+			{
+				dialogueManager.ShowNextDialogue();
+			}
+			yield return new WaitForSeconds(0.1f);
+		}
+		DialogueManager.Instance.SetAutomaticDialogueState(isAutomatic: false);
+	}
 }

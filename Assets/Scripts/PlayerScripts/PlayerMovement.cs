@@ -1,279 +1,234 @@
+using FMOD.Studio;
+using FMODUnity;
 using UnityEngine;
 using UnityEngine.InputSystem;
-using FMODUnity;
-using FMOD.Studio;
-using static PlayerStats;
 using UnityEngine.UI;
-using UnityEngine.SceneManagement;
 
 public class PlayerMovement : MonoBehaviour
 {
-    [Header("Player")]
-    public QTEvent qTEvent;
-    // public QTEMechanicScript qTEMechanicScript;
-    public CharacterController controller;
-    private PlayerStats playerStats;
-    public Camera playerCamera;
+	[Header("Player")]
+	public QTEvent qTEvent;
 
-    public GameObject targetPos;
-    public GameObject playerPos;
+	public CharacterController controller;
 
-    [Header("Settings")]
-    public float objectSpeed = 3;
-    public float defaultWalkSpeed = 12f;
-    public float walkSpeed = 12f;
-    public float sprintSpeed = 20f;
-    public float gravity = -9.81f;
-    public bool IsSprint = false;
-    public float playerHeight;
-    public float zoomFOV, normalFOV;
-    public RawImage binocularsUI;
+	private PlayerStats playerStats;
 
-    [Header("Testing Purposes")]
-    public bool canMove = true;
+	public Camera playerCamera;
 
-    [Header("Footstep Sounds (FMOD)")]
-    public EventReference[] leftFootstepEvents; // Left footstep sounds
-    public EventReference[] rightFootstepEvents; // Right footstep sounds
-    private int leftFootstepIndex = 0;
-    private int rightFootstepIndex = 0;
+	public GameObject targetPos;
 
-    [Header("Animator")]
-    public Animator animator;
-    private bool overrideAnimationSpeed = false;
-    private float overrideSpeedValue = 0f;
+	public GameObject playerPos;
 
-    [Header("Keybinds")]
-    [SerializeField] private InputActionAsset inputActions;
-    [SerializeField] private string movementName = "Move";
-    [SerializeField] private string sprintName = "Sprint";
+	[Header("Settings")]
+	public float objectSpeed = 3f;
 
-    private InputAction movement;
-    private InputAction sprint;
+	public float defaultWalkSpeed = 12f;
 
-    private Vector3 velocity;
-    private Vector2 moveInput;
+	public float walkSpeed = 12f;
 
-    [SerializeField] private bool applyGravity = true;
-    private bool wasGravityApplied = false;
+	public float sprintSpeed = 20f;
 
-    void Awake()
-    {
-        if (inputActions == null)
-        {
-            inputActions = Resources.Load<InputActionAsset>("Keybinds/PlayerInputs");
-            if (inputActions == null)
-            {
-                Debug.LogError("PlayerInputs asset not found in Resources/Keybinds folder!");
-            }
-        }
-    }
+	public float gravity = -9.81f;
 
-    void Start()
-    {
-        playerStats = GetComponent<PlayerStats>();
-        movement = inputActions.FindAction(movementName);
-        sprint = inputActions.FindAction(sprintName);
-        playerPos = GameObject.FindWithTag("Player");
+	public bool IsSprint;
 
-        if (movement != null) movement.Enable();
-        if (sprint != null) sprint.Enable();
+	public float playerHeight;
 
-        /*GameObject qteObject = GameObject.FindWithTag("QTE");
-        if (qteObject != null)
-            qTEMechanicScript = qteObject.GetComponent<QTEMechanicScript>();
+	public float zoomFOV;
 
-        GameObject qteUIObject = GameObject.FindWithTag("QTEUI");
-        if (qteUIObject != null)
-            qTEvent = qteUIObject.GetComponent<QTEvent>();
+	public float normalFOV;
 
-        targetPos = GameObject.FindWithTag("StartPos");*/
-    }
+	public RawImage binocularsUI;
 
-    /*private void OnEnable()
-    {
-        SceneManager.sceneLoaded += OnSceneLoaded;
-    }
+	[Header("Testing Purposes")]
+	public bool canMove = true;
 
-    private void OnDisable()
-    {
-        SceneManager.sceneLoaded -= OnSceneLoaded;
-    }
+	[Header("Footstep Sounds (FMOD)")]
+	public EventReference[] leftFootstepEvents;
 
-    private void OnSceneLoaded(Scene scene, LoadSceneMode mode)
-    {
-        if (scene.name.Contains("Game") || scene.name.Contains("Level"))
-        {
-            // Try to find and assign the components safely
-            GameObject qteObject = GameObject.FindWithTag("QTE");
-            if (qteObject != null)
-                qTEMechanicScript = qteObject.GetComponent<QTEMechanicScript>();
+	public EventReference[] rightFootstepEvents;
 
-            GameObject qteUIObject = GameObject.FindWithTag("QTEUI");
-            if (qteUIObject != null)
-                qTEvent = qteUIObject.GetComponent<QTEvent>();
+	private int leftFootstepIndex;
 
-            targetPos = GameObject.FindWithTag("StartPos");
-        }
-    }*/
+	private int rightFootstepIndex;
 
-    void Update()
-    {
-        if (canMove)
-        {
-            HandleGroundMovement();
-            HandleSprint();
-        }
+	[Header("Animator")]
+	public Animator animator;
 
-        UpdateAnimation();
+	private bool overrideAnimationSpeed;
 
-        ApplyGravity();
-        // QTEControl();
-        binocularZoom();
-    }
+	private float overrideSpeedValue;
 
-    void HandleGroundMovement()
-    {
-        moveInput = movement.ReadValue<Vector2>();
-        Vector3 move = transform.right * moveInput.x + transform.forward * moveInput.y;
+	[Header("Keybinds")]
+	[SerializeField]
+	private InputActionAsset inputActions;
 
-        // Move the player
-        controller.Move(move * walkSpeed * Time.deltaTime);
-    }
+	[SerializeField]
+	private string movementName = "Move";
 
-    void UpdateAnimation()
-    {
-        float currentSpeed;
+	[SerializeField]
+	private string sprintName = "Sprint";
 
-        if (overrideAnimationSpeed)
-        {
-            currentSpeed = overrideSpeedValue;
-        }
-        else
-        {
-            currentSpeed = moveInput.magnitude * (IsSprint ? 1f : 0.5f);
-            if (!canMove) currentSpeed = 0f;
-        }
+	private InputAction movement;
 
-        animator.SetFloat("speed", currentSpeed);
-    }
-    public void SetAnimationSpeedOverride(bool state, float value = 0f)
-    {
-        overrideAnimationSpeed = state;
-        overrideSpeedValue = value;
-    }
+	private InputAction sprint;
 
-    void ApplyGravity()
-    {
-        if (applyGravity)
-        {
-            velocity.y += gravity * Time.deltaTime;
-            controller.Move(velocity * Time.deltaTime);
+	private Vector3 velocity;
 
-            // Debug log for gravity application
-            // Debug.Log($"Applying Gravity: {velocity.y} (gravity: {gravity})");
-        }
-        else
-        {
-            velocity.y = 0;
+	private Vector2 moveInput;
 
-            // Debug log when gravity is not applied
-            // Debug.Log("Gravity disabled: velocity.y set to 0");
-        }
-    }
+	[SerializeField]
+	private bool applyGravity = true;
 
-    public void SetApplyGravity(bool apply)
-    {
-        applyGravity = apply;
-    }
+	private bool wasGravityApplied;
 
-    private void HandleSprint()
-    {
-        if (sprint.IsPressed())
-        {
-            walkSpeed = sprintSpeed;
-            IsSprint = true;
-        }
-        else
-        {
-            walkSpeed = defaultWalkSpeed;
-            IsSprint = false;
-        }
-    }
+	private void Awake()
+	{
+		if (inputActions == null)
+		{
+			inputActions = Resources.Load<InputActionAsset>("Keybinds/PlayerInputs");
+			if (inputActions == null)
+			{
+				Debug.LogError("PlayerInputs asset not found in Resources/Keybinds folder!");
+			}
+		}
+	}
 
-    /*public void QTEControl()
-    {
-        if (Input.GetKeyDown(KeyCode.F) && playerStats.stateOfPlayer == PlayerStatus.QTE)
-        {
-            qTEMechanicScript.QTEMove();
-            canMove = false;
-            playerStats.QTEState = true;
-            qTEMechanicScript.QTEMechanicScriptActive = true;
-        }
-    }*/
+	private void Start()
+	{
+		playerStats = GetComponent<PlayerStats>();
+		movement = inputActions.FindAction(movementName);
+		sprint = inputActions.FindAction(sprintName);
+		playerPos = GameObject.FindWithTag("Player");
+		if (movement != null)
+		{
+			movement.Enable();
+		}
+		if (sprint != null)
+		{
+			sprint.Enable();
+		}
+	}
 
-    public void SetMovementState(bool state)
-    {
-        canMove = state;
-    }
+	private void Update()
+	{
+		if (canMove)
+		{
+			HandleGroundMovement();
+			HandleSprint();
+		}
+		UpdateAnimation();
+		ApplyGravity();
+		binocularZoom();
+	}
 
-    // Left Footstep
-    public void PlayLeftFootstepSound()
-    {
-        if (leftFootstepEvents.Length == 0) return;
+	private void HandleGroundMovement()
+	{
+		moveInput = movement.ReadValue<Vector2>();
+		Vector3 vector = base.transform.right * moveInput.x + base.transform.forward * moveInput.y;
+		controller.Move(vector * walkSpeed * Time.deltaTime);
+	}
 
-        Transform footTransform = transform;
+	private void UpdateAnimation()
+	{
+		float value;
+		if (overrideAnimationSpeed)
+		{
+			value = overrideSpeedValue;
+		}
+		else
+		{
+			value = moveInput.magnitude * (IsSprint ? 1f : 0.5f);
+			if (!canMove)
+			{
+				value = 0f;
+			}
+		}
+		animator.SetFloat("speed", value);
+	}
 
-        EventReference soundEventReference = leftFootstepEvents[leftFootstepIndex];
+	public void SetAnimationSpeedOverride(bool state, float value = 0f)
+	{
+		overrideAnimationSpeed = state;
+		overrideSpeedValue = value;
+	}
 
-        EventInstance footstepInstance = RuntimeManager.CreateInstance(soundEventReference);
+	private void ApplyGravity()
+	{
+		if (applyGravity)
+		{
+			velocity.y += gravity * Time.deltaTime;
+			controller.Move(velocity * Time.deltaTime);
+		}
+		else
+		{
+			velocity.y = 0f;
+		}
+	}
 
-        // Set the 3D attributes for the footstep sound based on the foot's position
-        Vector3 footPosition = footTransform.position + new Vector3(0, 0, 0.3f);
-        footstepInstance.set3DAttributes(FMODUnity.RuntimeUtils.To3DAttributes(footPosition));
+	public void SetApplyGravity(bool apply)
+	{
+		applyGravity = apply;
+	}
 
-        footstepInstance.start();
-        footstepInstance.release();
+	private void HandleSprint()
+	{
+		if (sprint.IsPressed())
+		{
+			walkSpeed = sprintSpeed;
+			IsSprint = true;
+		}
+		else
+		{
+			walkSpeed = defaultWalkSpeed;
+			IsSprint = false;
+		}
+	}
 
-        // Move to the next footstep in the array, looping back if necessary
-        leftFootstepIndex = (leftFootstepIndex + 1) % leftFootstepEvents.Length;
-    }
+	public void SetMovementState(bool state)
+	{
+		canMove = state;
+	}
 
-    // Right Footstep
-    public void PlayRightFootstepSound()
-    {
-        if (rightFootstepEvents.Length == 0) return;
+	public void PlayLeftFootstepSound()
+	{
+		if (leftFootstepEvents.Length != 0)
+		{
+			Transform obj = base.transform;
+			EventInstance eventInstance = RuntimeManager.CreateInstance(leftFootstepEvents[leftFootstepIndex]);
+			Vector3 pos = obj.position + new Vector3(0f, 0f, 0.3f);
+			eventInstance.set3DAttributes(pos.To3DAttributes());
+			eventInstance.start();
+			eventInstance.release();
+			leftFootstepIndex = (leftFootstepIndex + 1) % leftFootstepEvents.Length;
+		}
+	}
 
-        Transform footTransform = transform;
+	public void PlayRightFootstepSound()
+	{
+		if (rightFootstepEvents.Length != 0)
+		{
+			Transform obj = base.transform;
+			EventInstance eventInstance = RuntimeManager.CreateInstance(rightFootstepEvents[rightFootstepIndex]);
+			Vector3 pos = obj.position + new Vector3(0f, 0f, 0.3f);
+			eventInstance.set3DAttributes(pos.To3DAttributes());
+			eventInstance.start();
+			eventInstance.release();
+			rightFootstepIndex = (rightFootstepIndex + 1) % rightFootstepEvents.Length;
+		}
+	}
 
-        EventReference soundEventReference = rightFootstepEvents[rightFootstepIndex];
-
-        EventInstance footstepInstance = RuntimeManager.CreateInstance(soundEventReference);
-
-        // Set the 3D attributes for the footstep sound based on the foot's position
-        Vector3 footPosition = footTransform.position + new Vector3(0, 0, 0.3f);
-        footstepInstance.set3DAttributes(FMODUnity.RuntimeUtils.To3DAttributes(footPosition));
-
-        footstepInstance.start();
-        footstepInstance.release();
-
-        // Move to the next footstep in the array, looping back if necessary
-        rightFootstepIndex = (rightFootstepIndex + 1) % rightFootstepEvents.Length;
-    }
-
-    public void binocularZoom()
-    {
-        if (Input.GetKey(KeyCode.Z))
-        {
-            //Debug.Log("Z button pressed");
-            playerCamera.fieldOfView = zoomFOV;
-            binocularsUI.enabled = true;
-        }
-        else
-        {
-            playerCamera.fieldOfView = normalFOV;
-            binocularsUI.enabled = false;
-        }
-    }
-    
+	public void binocularZoom()
+	{
+		if (Input.GetKey(KeyCode.Z))
+		{
+			playerCamera.fieldOfView = zoomFOV;
+			binocularsUI.enabled = true;
+		}
+		else
+		{
+			playerCamera.fieldOfView = normalFOV;
+			binocularsUI.enabled = false;
+		}
+	}
 }

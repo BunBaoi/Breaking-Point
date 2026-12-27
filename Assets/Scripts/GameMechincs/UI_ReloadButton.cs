@@ -1,34 +1,30 @@
-using System.Collections;
-using System.Collections.Generic;
 using UnityEngine;
 
 public class UI_ReloadButton : MonoBehaviour
 {
+	public KeyCode _Key;
 
-    public KeyCode _Key;
-    public QTEvent _QTEvent;
-    public GameObject qTEventUI;
+	public QTEvent _QTEvent;
 
-    void Start()
-    {
-        _QTEvent = qTEventUI.GetComponent<QTEvent>();
+	public GameObject qTEventUI;
 
-        gameObject.SetActive(!gameObject.activeSelf);
-    }
+	private void Start()
+	{
+		_QTEvent = qTEventUI.GetComponent<QTEvent>();
+		base.gameObject.SetActive(!base.gameObject.activeSelf);
+	}
 
-    // Update is called once per frame
-    void Update()
-    {
-        if (Input.GetKeyDown(_Key))
-        {
-            TestBench();
-            _QTEvent.CorrectKeyCounter++;
-        }
-    }
+	private void Update()
+	{
+		if (Input.GetKeyDown(_Key))
+		{
+			TestBench();
+			_QTEvent.CorrectKeyCounter++;
+		}
+	}
 
-    public void TestBench()
-    {
-        //Debug.Log("Button Press");
-        gameObject.SetActive(false);
-    }
+	public void TestBench()
+	{
+		base.gameObject.SetActive(value: false);
+	}
 }

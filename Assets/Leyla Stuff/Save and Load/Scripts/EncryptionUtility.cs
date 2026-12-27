@@ -5,76 +5,49 @@ using System.Text;
 
 public static class EncryptionUtility
 {
-    // secret key as a string
-    private static readonly string EncryptionKey = "Makka pakka akka wakka mikka makka moo!";
+	private static readonly string EncryptionKey = "Makka pakka akka wakka mikka makka moo!";
 
-    // Generate a 256-bit key from the string using SHA256
-    private static byte[] GetKey()
-    {
-        using (SHA256 sha256 = SHA256.Create())
-        {
-            return sha256.ComputeHash(Encoding.UTF8.GetBytes(EncryptionKey));
-        }
-    }
+	private static byte[] GetKey()
+	{
+		using SHA256 sHA = SHA256.Create();
+		return sHA.ComputeHash(Encoding.UTF8.GetBytes(EncryptionKey));
+	}
 
-    // Encrypt a string using AES encryption with random IV
-    public static string Encrypt(string plainText)
-    {
-        byte[] key = GetKey();
+	public static string Encrypt(string plainText)
+	{
+		byte[] key = GetKey();
+		using Aes aes = Aes.Create();
+		aes.Key = key;
+		aes.GenerateIV();
+		byte[] iV = aes.IV;
+		ICryptoTransform transform = aes.CreateEncryptor(aes.Key, aes.IV);
+		using MemoryStream memoryStream = new MemoryStream();
+		memoryStream.Write(iV, 0, iV.Length);
+		using (CryptoStream stream = new CryptoStream(memoryStream, transform, CryptoStreamMode.Write))
+		{
+			using StreamWriter streamWriter = new StreamWriter(stream);
+			streamWriter.Write(plainText);
+		}
+		return Convert.ToBase64String(memoryStream.ToArray());
+	}
 
-        using (Aes aesAlg = Aes.Create())
-        {
-            aesAlg.Key = key;
-            aesAlg.GenerateIV(); // Create a random IV
-            byte[] iv = aesAlg.IV;
-
-            ICryptoTransform encryptor = aesAlg.CreateEncryptor(aesAlg.Key, aesAlg.IV);
-
-            using (MemoryStream msEncrypt = new MemoryStream())
-            {
-                // Write IV first
-                msEncrypt.Write(iv, 0, iv.Length);
-
-                using (CryptoStream csEncrypt = new CryptoStream(msEncrypt, encryptor, CryptoStreamMode.Write))
-                using (StreamWriter swEncrypt = new StreamWriter(csEncrypt))
-                {
-                    swEncrypt.Write(plainText);
-                }
-
-                return Convert.ToBase64String(msEncrypt.ToArray());
-            }
-        }
-    }
-
-    // Decrypt an AES encrypted string
-    public static string Decrypt(string cipherText)
-    {
-        byte[] key = GetKey();
-        byte[] fullCipher = Convert.FromBase64String(cipherText);
-
-        using (Aes aesAlg = Aes.Create())
-        {
-            aesAlg.Key = key;
-
-            // Extract IV from the first 16 bytes
-            byte[] iv = new byte[16];
-            Array.Copy(fullCipher, 0, iv, 0, iv.Length);
-            aesAlg.IV = iv;
-
-            // Extract actual encrypted bytes
-            int cipherStart = iv.Length;
-            int cipherLength = fullCipher.Length - cipherStart;
-            byte[] cipherBytes = new byte[cipherLength];
-            Array.Copy(fullCipher, cipherStart, cipherBytes, 0, cipherLength);
-
-            ICryptoTransform decryptor = aesAlg.CreateDecryptor(aesAlg.Key, aesAlg.IV);
-
-            using (MemoryStream msDecrypt = new MemoryStream(cipherBytes))
-            using (CryptoStream csDecrypt = new CryptoStream(msDecrypt, decryptor, CryptoStreamMode.Read))
-            using (StreamReader srDecrypt = new StreamReader(csDecrypt))
-            {
-                return srDecrypt.ReadToEnd();
-            }
-        }
-    }
+	public static string Decrypt(string cipherText)
+	{
+		byte[] key = GetKey();
+		byte[] array = Convert.FromBase64String(cipherText);
+		using Aes aes = Aes.Create();
+		aes.Key = key;
+		byte[] array2 = new byte[16];
+		Array.Copy(array, 0, array2, 0, array2.Length);
+		aes.IV = array2;
+		int num = array2.Length;
+		int num2 = array.Length - num;
+		byte[] array3 = new byte[num2];
+		Array.Copy(array, num, array3, 0, num2);
+		ICryptoTransform transform = aes.CreateDecryptor(aes.Key, aes.IV);
+		using MemoryStream stream = new MemoryStream(array3);
+		using CryptoStream stream2 = new CryptoStream(stream, transform, CryptoStreamMode.Read);
+		using StreamReader streamReader = new StreamReader(stream2);
+		return streamReader.ReadToEnd();
+	}
 }

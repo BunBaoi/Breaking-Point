@@ -3142,6 +3142,38 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 1870857893}
     m_Modifications:
+    - target: {fileID: 1615442327370787921, guid: c4ce83a9832bd644fb894a75f905698b, type: 3}
+      propertyPath: m_Enabled
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 2467077016613852397, guid: c4ce83a9832bd644fb894a75f905698b, type: 3}
+      propertyPath: m_Enabled
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 7979104518720937813, guid: c4ce83a9832bd644fb894a75f905698b, type: 3}
+      propertyPath: m_Enabled
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 7979104518720937813, guid: c4ce83a9832bd644fb894a75f905698b, type: 3}
+      propertyPath: m_NavMeshData
+      value: 
+      objectReference: {fileID: 23800000, guid: 6429557e90dc8e64d9c68858476a0542, type: 2}
+    - target: {fileID: 7979104518720937813, guid: c4ce83a9832bd644fb894a75f905698b, type: 3}
+      propertyPath: m_UseGeometry
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 7979104518720937813, guid: c4ce83a9832bd644fb894a75f905698b, type: 3}
+      propertyPath: m_GenerateLinks
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 7979104518720937813, guid: c4ce83a9832bd644fb894a75f905698b, type: 3}
+      propertyPath: m_MinRegionArea
+      value: 2
+      objectReference: {fileID: 0}
+    - target: {fileID: 7979104518720937813, guid: c4ce83a9832bd644fb894a75f905698b, type: 3}
+      propertyPath: m_CollectObjects
+      value: 2
+      objectReference: {fileID: 0}
     - target: {fileID: 8531059728350496392, guid: c4ce83a9832bd644fb894a75f905698b, type: 3}
       propertyPath: m_Name
       value: Level 3 Mountain
@@ -3189,13 +3221,52 @@ PrefabInstance:
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
-    m_AddedComponents: []
+    m_AddedComponents:
+    - targetCorrespondingSourceObject: {fileID: 8531059728350496392, guid: c4ce83a9832bd644fb894a75f905698b, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 951737889}
   m_SourcePrefab: {fileID: 100100000, guid: c4ce83a9832bd644fb894a75f905698b, type: 3}
 --- !u!4 &951737887 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 8797428788720890310, guid: c4ce83a9832bd644fb894a75f905698b, type: 3}
   m_PrefabInstance: {fileID: 951737886}
   m_PrefabAsset: {fileID: 0}
+--- !u!1 &951737888 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 8531059728350496392, guid: c4ce83a9832bd644fb894a75f905698b, type: 3}
+  m_PrefabInstance: {fileID: 951737886}
+  m_PrefabAsset: {fileID: 0}
+--- !u!114 &951737889
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 951737888}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7a5ac11cc976e418e8d13136b07e1f52, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  m_AgentTypeID: 0
+  m_CollectObjects: 2
+  m_Size: {x: 10, y: 10, z: 10}
+  m_Center: {x: 0, y: 2, z: 0}
+  m_LayerMask:
+    serializedVersion: 2
+    m_Bits: 4294967295
+  m_UseGeometry: 0
+  m_DefaultArea: 0
+  m_GenerateLinks: 0
+  m_IgnoreNavMeshAgent: 1
+  m_IgnoreNavMeshObstacle: 1
+  m_OverrideTileSize: 0
+  m_TileSize: 256
+  m_OverrideVoxelSize: 0
+  m_VoxelSize: 0.16666667
+  m_MinRegionArea: 2
+  m_NavMeshData: {fileID: 23800000, guid: b9166c6d1fcffc84caff645d40330f0f, type: 2}
+  m_BuildHeightMesh: 0
 --- !u!1001 &1032901453
 PrefabInstance:
   m_ObjectHideFlags: 0

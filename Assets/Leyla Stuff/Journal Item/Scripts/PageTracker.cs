@@ -3,98 +3,79 @@ using UnityEngine;
 
 public class PageTracker : MonoBehaviour
 {
-    [SerializeField] private List<JournalPage> pages = new List<JournalPage>();
-    [SerializeField] private List<JournalPage> allAvailablePages;
-    private int currentPageIndex = 0;
+	[SerializeField]
+	private List<JournalPage> pages = new List<JournalPage>();
 
-    public int CurrentPageIndex => currentPageIndex;
-    public List<JournalPage> Pages => pages;
+	[SerializeField]
+	private List<JournalPage> allAvailablePages;
 
-    // Singleton pattern
-    public static PageTracker Instance { get; private set; }
+	private int currentPageIndex;
 
-    // [Header("Journal Pages")]
-    // [SerializeField] private TextPage[] textPages;
-    // [SerializeField] private ObjectivesPage[] objectivesPages;
+	public int CurrentPageIndex => currentPageIndex;
 
-    private void Awake()
-    {
-        if (Instance != null)
-        {
-            Destroy(gameObject);
-        }
-        else
-        {
-            Instance = this;
-        }
+	public List<JournalPage> Pages => pages;
 
-        // InitialisePages();
-    }
+	public static PageTracker Instance { get; private set; }
 
-    /*private void InitialisePages()
-    {
-        // Add TextPages to journal and dictionary
-        foreach (var page in textPages)
-        {
-            AddPage(page);
-        }
+	private void Awake()
+	{
+		if (Instance != null)
+		{
+			Object.Destroy(base.gameObject);
+		}
+		else
+		{
+			Instance = this;
+		}
+	}
 
-        // Add ObjectivesPages to journal and dictionary
-        foreach (var page in objectivesPages)
-        {
-            AddPage(page);
-        }
-    }*/
+	public JournalPage FindJournalPageByID(string pageID)
+	{
+		foreach (JournalPage allAvailablePage in allAvailablePages)
+		{
+			if (allAvailablePage.pageID == pageID)
+			{
+				return allAvailablePage;
+			}
+		}
+		return null;
+	}
 
-    public JournalPage FindJournalPageByID(string pageID)
-    {
-        // Search through your list of available pages
-        foreach (var page in allAvailablePages)
-        {
-            if (page.pageID == pageID)
-            {
-                return page;
-            }
-        }
-        return null;
-    }
+	public void AddPage(JournalPage newPage)
+	{
+		if (newPage != null)
+		{
+			pages.Add(newPage);
+		}
+	}
 
-    public void AddPage(JournalPage newPage)
-    {
-        if (newPage != null)
-        {
-            pages.Add(newPage);
-        }
-    }
+	public void NextPage()
+	{
+		if (currentPageIndex + 2 < pages.Count)
+		{
+			currentPageIndex += 2;
+		}
+	}
 
-    public void NextPage()
-    {
-        if (currentPageIndex + 2 < pages.Count)
-        {
-            currentPageIndex += 2;
-        }
-    }
+	public void PreviousPage()
+	{
+		if (currentPageIndex > 0)
+		{
+			currentPageIndex -= 2;
+		}
+	}
 
-    public void PreviousPage()
-    {
-        if (currentPageIndex > 0)
-        {
-            currentPageIndex -= 2;
-        }
-    }
+	public void ClearPages()
+	{
+		pages.Clear();
+		currentPageIndex = 0;
+	}
 
-    public void ClearPages()
-    {
-        pages.Clear();
-        currentPageIndex = 0;
-    }
-
-    // Setter method for currentPageIndex
-    public void SetCurrentPageIndex(int newIndex)
-    {
-        if (newIndex >= 0 && newIndex < pages.Count)
-        {
-            currentPageIndex = newIndex;
-        }
-    }
+	public void SetCurrentPageIndex(int newIndex)
+	{
+		if (newIndex >= 0 && newIndex < pages.Count)
+		{
+			currentPageIndex = newIndex;
+		}
+	}
 }

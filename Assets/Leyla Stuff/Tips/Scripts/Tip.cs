@@ -1,89 +1,87 @@
-using System.Collections;
-using System.Collections.Generic;
+using System;
 using UnityEngine;
-using UnityEngine.Video;
 using UnityEngine.InputSystem;
 using UnityEngine.UI;
-using System;
+using UnityEngine.Video;
 
 [CreateAssetMenu(fileName = "NewTip", menuName = "Game Tips/Tip")]
 public class Tip : ScriptableObject
 {
-    public string tipID;
-    [TextArea(3, 5)]
-    public string tipText;  // The text that will be displayed
-    public VideoClip tipVideo;  // The video associated with the tip
-    [SerializeField] private InputActionAsset inputActions;
+	public string tipID;
 
-    [Tooltip("Array of actions for which the sprites will be displayed.")]
-    public string[] selectedActions;
+	[TextArea(3, 5)]
+	public string tipText;
 
-    [Tooltip("Array of colours for the keybinds.")]
-    public Color[] actionColors;
+	public VideoClip tipVideo;
 
-    private void OnValidate()
-    {
-        if (string.IsNullOrEmpty(tipID))
-        {
-            tipID = Guid.NewGuid().ToString(); // Generate a unique ID
-        }
-    }
+	[SerializeField]
+	private InputActionAsset inputActions;
 
-    public void UpdateSprite(GameObject iconObject, string actionName)
-    {
-        if (KeyBindingManager.Instance == null || iconObject == null || inputActions == null) return;
+	[Tooltip("Array of actions for which the sprites will be displayed.")]
+	public string[] selectedActions;
 
-        InputAction action = inputActions.FindAction(actionName);
-        if (action == null) return;
+	[Tooltip("Array of colours for the keybinds.")]
+	public Color[] actionColors;
 
-        int bindingIndex = KeyBindingManager.Instance.IsUsingController() ? 1 : 0;
-        if (action.bindings.Count <= bindingIndex) return;
+	private void OnValidate()
+	{
+		if (string.IsNullOrEmpty(tipID))
+		{
+			tipID = Guid.NewGuid().ToString();
+		}
+	}
 
-        InputBinding binding = action.bindings[bindingIndex];
-        string boundKeyOrButton = KeyBindingManager.Instance.GetSanitisedKeyName(binding.effectivePath);
-
-        if (string.IsNullOrEmpty(boundKeyOrButton))
-        {
-            Debug.LogWarning($"No key binding found for action: {actionName}");
-            return;
-        }
-
-        // Check if we are using a controller or keyboard
-        bool isUsingController = KeyBindingManager.Instance.IsUsingController();
-        KeyBinding keyBinding = KeyBindingManager.Instance.GetKeybinding(actionName);
-        if (keyBinding == null) return;
-
-        // Get or add an Image component
-        Image imageComponent = iconObject.GetComponent<Image>();
-        if (imageComponent == null)
-        {
-            imageComponent = iconObject.AddComponent<Image>();
-        }
-
-        // Set the sprite based on whether using a controller or keyboard
-        imageComponent.sprite = isUsingController ? keyBinding.controllerSprite : keyBinding.keySprite;
-
-        Animator animator = iconObject.GetComponent<Animator>();
-        if (animator == null)
-        {
-            animator = iconObject.AddComponent<Animator>();
-        }
-
-        animator.enabled = true;
-
-        // Load the appropriate animator for the key/button
-        string folderPath = isUsingController ? "UI/Controller/" : "UI/Keyboard/";
-        string animatorName = KeyBindingManager.Instance.GetSanitisedKeyName(boundKeyOrButton);
-        RuntimeAnimatorController assignedAnimator = Resources.Load<RuntimeAnimatorController>(folderPath + animatorName);
-
-        if (assignedAnimator != null)
-        {
-            animator.runtimeAnimatorController = assignedAnimator;
-            Debug.Log($"Assigned animator '{animatorName}' to {iconObject.name}");
-        }
-        else
-        {
-            Debug.LogError($"Animator '{animatorName}' not found in {folderPath}");
-        }
-    }
+	public void UpdateSprite(GameObject iconObject, string actionName)
+	{
+		if (KeyBindingManager.Instance == null || iconObject == null || inputActions == null)
+		{
+			return;
+		}
+		InputAction inputAction = inputActions.FindAction(actionName);
+		if (inputAction == null)
+		{
+			return;
+		}
+		int num = (KeyBindingManager.Instance.IsUsingController() ? 1 : 0);
+		if (inputAction.bindings.Count <= num)
+		{
+			return;
+		}
+		InputBinding inputBinding = inputAction.bindings[num];
+		string sanitisedKeyName = KeyBindingManager.Instance.GetSanitisedKeyName(inputBinding.effectivePath);
+		if (string.IsNullOrEmpty(sanitisedKeyName))
+		{
+			Debug.LogWarning("No key binding found for action: " + actionName);
+			return;
+		}
+		bool flag = KeyBindingManager.Instance.IsUsingController();
+		KeyBinding keybinding = KeyBindingManager.Instance.GetKeybinding(actionName);
+		if (keybinding != null)
+		{
+			Image image = iconObject.GetComponent<Image>();
+			if (image == null)
+			{
+				image = iconObject.AddComponent<Image>();
+			}
+			image.sprite = (flag ? keybinding.controllerSprite : keybinding.keySprite);
+			Animator animator = iconObject.GetComponent<Animator>();
+			if (animator == null)
+			{
+				animator = iconObject.AddComponent<Animator>();
+			}
+			animator.enabled = true;
+			string text = (flag ? "UI/Controller/" : "UI/Keyboard/");
+			string sanitisedKeyName2 = KeyBindingManager.Instance.GetSanitisedKeyName(sanitisedKeyName);
+			RuntimeAnimatorController runtimeAnimatorController = Resources.Load<RuntimeAnimatorController>(text + sanitisedKeyName2);
+			if (runtimeAnimatorController != null)
+			{
+				animator.runtimeAnimatorController = runtimeAnimatorController;
+				Debug.Log("Assigned animator '" + sanitisedKeyName2 + "' to " + iconObject.name);
+			}
+			else
+			{
+				Debug.LogError("Animator '" + sanitisedKeyName2 + "' not found in " + text);
+			}
+		}
+	}
 }

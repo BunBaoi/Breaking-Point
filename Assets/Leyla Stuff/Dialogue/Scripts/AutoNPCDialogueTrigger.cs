@@ -1,32 +1,30 @@
-using System.Collections;
-using System.Collections.Generic;
 using UnityEngine;
 
 public class AutoNPCDialogueTrigger : MonoBehaviour
 {
-    [SerializeField] private DialogueTree dialogueTree;
-    [SerializeField] private Transform npcTransform;
+	[SerializeField]
+	private DialogueTree dialogueTree;
 
-    private bool hasTriggered = false;
+	[SerializeField]
+	private Transform npcTransform;
 
-    private void OnTriggerEnter(Collider other)
-    {
-        if (hasTriggered) return;
+	private bool hasTriggered;
 
-        if (other.CompareTag("Player"))
-        {
-            hasTriggered = true;
-
-            DialogueManager dialogueManager = FindObjectOfType<DialogueManager>();
-            if (dialogueManager != null && dialogueTree != null)
-            {
-                Transform useTransform = npcTransform != null ? npcTransform : transform;
-                dialogueManager.StartNPCDialogue(dialogueTree, useTransform);
-            }
-            else
-            {
-                Debug.LogWarning("DialogueManager or DialogueTree not found.");
-            }
-        }
-    }
+	private void OnTriggerEnter(Collider other)
+	{
+		if (!hasTriggered && other.CompareTag("Player"))
+		{
+			hasTriggered = true;
+			DialogueManager dialogueManager = Object.FindObjectOfType<DialogueManager>();
+			if (dialogueManager != null && dialogueTree != null)
+			{
+				Transform transform = ((npcTransform != null) ? npcTransform : base.transform);
+				dialogueManager.StartNPCDialogue(dialogueTree, transform);
+			}
+			else
+			{
+				Debug.LogWarning("DialogueManager or DialogueTree not found.");
+			}
+		}
+	}
 }

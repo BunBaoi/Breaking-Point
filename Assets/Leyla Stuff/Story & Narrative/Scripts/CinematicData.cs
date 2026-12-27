@@ -1,37 +1,28 @@
-using UnityEngine;
-using FMODUnity;
 using System.Collections.Generic;
+using UnityEngine;
 
 [CreateAssetMenu(fileName = "CinematicData", menuName = "Cinematic/CinematicData")]
 public class CinematicData : ScriptableObject
 {
-    [Header("Chapter Info")]
-    public string chapterName; // Chapter title
-    public List<string> eventIds = new List<string>();
+	[Header("Chapter Info")]
+	public string chapterName;
 
-    [Header("Dialogue and Audio Events")]
-    public CinematicDataDialogueAudio[] dialoguesAndAudio;
+	public List<string> eventIds = new List<string>();
 
-    [Header("Random Texts")]
-    public string[] randomTexts;
+	[Header("Dialogue and Audio Events")]
+	public CinematicDataDialogueAudio[] dialoguesAndAudio;
 
-    [Header("Optional Cinematic Image")]
-    public Sprite cinematicImage;
+	[Header("Random Texts")]
+	public string[] randomTexts;
 
-    [Header("Camera Points")]
-    public string pointA;
-    public string pointB;
+	[Header("Optional Cinematic Image")]
+	public Sprite cinematicImage;
 
-    [Header("Random Text Prefab")]
-    public GameObject randomTextPrefab;
-}
+	[Header("Camera Points")]
+	public string pointA;
 
-[System.Serializable]
-public class CinematicDataDialogueAudio
-{
-    [TextArea]
-    public string dialogue;
-    public string npcName;
-    public DialogueAudio dialogueAudio;
+	public string pointB;
 
+	[Header("Random Text Prefab")]
+	public GameObject randomTextPrefab;
 }

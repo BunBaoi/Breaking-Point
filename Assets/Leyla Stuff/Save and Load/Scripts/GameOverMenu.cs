@@ -1,133 +1,126 @@
 using UnityEngine;
 using UnityEngine.UI;
-using System.Collections;
 
 public class GameOverMenu : MonoBehaviour
 {
-    public static GameOverMenu Instance;
+	public static GameOverMenu Instance;
 
-    [SerializeField] private GameObject gameOverPanel;
-    public Button[] optionButtons;
-    public GameObject[] optionPanels;
-    [SerializeField] private float delay = 0.5f;
+	[SerializeField]
+	private GameObject gameOverPanel;
 
-    private PlayerMovement playerMovement;
-    private InventoryManager inventoryManager;
-    private CameraController cameraController;
+	public Button[] optionButtons;
 
-    private void Awake()
-    {
-        gameOverPanel.SetActive(false);
+	public GameObject[] optionPanels;
 
-        if (Instance == null)
-        {
-            Instance = this;
-        }
-    }
+	[SerializeField]
+	private float delay = 0.5f;
 
-    private void Start()
-    {
-        for (int i = 0; i < optionButtons.Length; i++)
-        {
-            int index = i;
-            optionButtons[i].onClick.AddListener(() => ShowPanel(index));
-        }
+	private PlayerMovement playerMovement;
 
-        HideAllPanels();
-    }
+	private InventoryManager inventoryManager;
 
-    void ShowPanel(int index)
-    {
-        HideAllPanels();
+	private CameraController cameraController;
 
-        if (index >= 0 && index < optionPanels.Length)
-        {
-            optionPanels[index].SetActive(true);
-        }
-    }
+	private void Awake()
+	{
+		gameOverPanel.SetActive(value: false);
+		if (Instance == null)
+		{
+			Instance = this;
+		}
+	}
 
-    public void HideAllPanels()
-    {
-        foreach (var panel in optionPanels)
-        {
-            panel.SetActive(false);
-        }
-    }
+	private void Start()
+	{
+		for (int i = 0; i < optionButtons.Length; i++)
+		{
+			int index = i;
+			optionButtons[i].onClick.AddListener(() =>
+			{
+				ShowPanel(index);
+			});
+		}
+		HideAllPanels();
+	}
 
-    public void LoadLastCheckpoint()
-    {
-        GameObject playerObj = GameObject.FindGameObjectWithTag("PlayerCamera");
-        if (playerObj != null)
-        {
-            cameraController = playerObj.GetComponent<CameraController>();
-        }
+	private void ShowPanel(int index)
+	{
+		HideAllPanels();
+		if (index >= 0 && index < optionPanels.Length)
+		{
+			optionPanels[index].SetActive(value: true);
+		}
+	}
 
-        if (cameraController != null)
-        {
-            cameraController.SetLookState(true);
-        }
+	public void HideAllPanels()
+	{
+		GameObject[] array = optionPanels;
+		for (int i = 0; i < array.Length; i++)
+		{
+			array[i].SetActive(value: false);
+		}
+	}
 
-        Time.timeScale = 1f;
+	public void LoadLastCheckpoint()
+	{
+		GameObject gameObject = GameObject.FindGameObjectWithTag("PlayerCamera");
+		if (gameObject != null)
+		{
+			cameraController = gameObject.GetComponent<CameraController>();
+		}
+		if (cameraController != null)
+		{
+			cameraController.SetLookState(state: true);
+		}
+		Time.timeScale = 1f;
+		SaveManager.Instance.LoadGame();
+	}
 
-        SaveManager.Instance.LoadGame();
-    }
+	public void ShowGameOver()
+	{
+		gameOverPanel.SetActive(value: true);
+		Time.timeScale = 0f;
+		Cursor.lockState = CursorLockMode.None;
+		Cursor.visible = true;
+		GameObject gameObject = GameObject.FindGameObjectWithTag("Player");
+		if (gameObject != null)
+		{
+			playerMovement = gameObject.GetComponent<PlayerMovement>();
+			inventoryManager = gameObject.GetComponent<InventoryManager>();
+			if (playerMovement != null)
+			{
+				playerMovement.SetMovementState(state: false);
+			}
+			if (inventoryManager != null)
+			{
+				inventoryManager.enabled = false;
+			}
+		}
+	}
 
-    public void ShowGameOver()
-    {
-        // Show the Game Over Panel
-        gameOverPanel.SetActive(true);
+	public void HideGameOver()
+	{
+		Time.timeScale = 1f;
+		Cursor.lockState = CursorLockMode.Locked;
+		Cursor.visible = false;
+		GameObject gameObject = GameObject.FindGameObjectWithTag("Player");
+		if (gameObject != null)
+		{
+			playerMovement = gameObject.GetComponent<PlayerMovement>();
+			inventoryManager = gameObject.GetComponent<InventoryManager>();
+			if (playerMovement != null)
+			{
+				playerMovement.SetMovementState(state: true);
+			}
+			if (inventoryManager != null)
+			{
+				inventoryManager.enabled = true;
+			}
+		}
+	}
 
-        // Pause the game (stop time)
-        Time.timeScale = 0f;
-
-        // Unlock the cursor and make it visible
-        Cursor.lockState = CursorLockMode.None;
-        Cursor.visible = true;
-
-        GameObject playerObject = GameObject.FindGameObjectWithTag("Player");
-        if (playerObject != null)
-        {
-            playerMovement = playerObject.GetComponent<PlayerMovement>();
-            inventoryManager = playerObject.GetComponent<InventoryManager>();
-
-            if (playerMovement != null)
-            {
-                playerMovement.SetMovementState(false);
-            }
-            if (inventoryManager != null)
-            {
-                inventoryManager.enabled = false;
-            }
-        }
-    }
-
-    public void HideGameOver()
-    {
-        Time.timeScale = 1f;
-
-        Cursor.lockState = CursorLockMode.Locked;
-        Cursor.visible = false;
-
-        GameObject playerObject = GameObject.FindGameObjectWithTag("Player");
-        if (playerObject != null)
-        {
-            playerMovement = playerObject.GetComponent<PlayerMovement>();
-            inventoryManager = playerObject.GetComponent<InventoryManager>();
-
-            if (playerMovement != null)
-            {
-                playerMovement.SetMovementState(true);
-            }
-            if (inventoryManager != null)
-            {
-                inventoryManager.enabled = true;
-            }
-        }
-    }
-
-    public void HideGameOverPanel()
-    {
-        gameOverPanel.SetActive(false);
-    }
+	public void HideGameOverPanel()
+	{
+		gameOverPanel.SetActive(value: false);
+	}
 }
-

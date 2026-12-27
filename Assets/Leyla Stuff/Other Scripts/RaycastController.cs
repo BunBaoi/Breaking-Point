@@ -1,65 +1,71 @@
-using UnityEngine;
-using Cinemachine;
 using System.Collections.Generic;
+using Cinemachine;
+using UnityEngine;
 
 public class RaycastController : MonoBehaviour
 {
-    public string playerCameraTag = "PlayerCamera";
-    public string gameplayCamTag = "PlayerVirtualCamera";
-    public string[] raycastScriptNames; // script names here
+	public string playerCameraTag = "PlayerCamera";
 
-    private CinemachineBrain brain;
-    private MonoBehaviour[] raycastScripts;
+	public string gameplayCamTag = "PlayerVirtualCamera";
 
-    void Start()
-    {
-        GameObject cameraObj = GameObject.FindGameObjectWithTag(playerCameraTag);
-        if (cameraObj != null)
-            brain = cameraObj.GetComponent<CinemachineBrain>();
+	public string[] raycastScriptNames;
 
-        if (brain == null)
-            Debug.LogWarning("CinemachineBrain not found on tagged PlayerCamera.");
-    }
+	private CinemachineBrain brain;
 
-    void Update()
-    {
-        if (brain.ActiveVirtualCamera != null)
-        {
-            GameObject liveCamGO = brain.ActiveVirtualCamera.VirtualCameraGameObject;
-            bool isGameplayCam = liveCamGO.CompareTag(gameplayCamTag);
+	private MonoBehaviour[] raycastScripts;
 
-            // Only find if not already found (or re-find if needed)
-            if (raycastScripts == null || raycastScripts.Length == 0)
-            {
-                raycastScripts = FindRaycastScriptsByNames();
-            }
+	private void Start()
+	{
+		GameObject gameObject = GameObject.FindGameObjectWithTag(playerCameraTag);
+		if (gameObject != null)
+		{
+			brain = gameObject.GetComponent<CinemachineBrain>();
+		}
+		if (brain == null)
+		{
+			Debug.LogWarning("CinemachineBrain not found on tagged PlayerCamera.");
+		}
+	}
 
-            foreach (var script in raycastScripts)
-            {
-                if (script != null)
-                    script.enabled = isGameplayCam;
-            }
-        }
-    }
+	private void Update()
+	{
+		if (brain.ActiveVirtualCamera == null)
+		{
+			return;
+		}
+		bool flag = brain.ActiveVirtualCamera.VirtualCameraGameObject.CompareTag(gameplayCamTag);
+		if (raycastScripts == null || raycastScripts.Length == 0)
+		{
+			raycastScripts = FindRaycastScriptsByNames();
+		}
+		MonoBehaviour[] array = raycastScripts;
+		foreach (MonoBehaviour monoBehaviour in array)
+		{
+			if (monoBehaviour != null)
+			{
+				monoBehaviour.enabled = flag;
+			}
+		}
+	}
 
-    MonoBehaviour[] FindRaycastScriptsByNames()
-    {
-        var allBehaviours = FindObjectsOfType<MonoBehaviour>();
-        List<MonoBehaviour> found = new List<MonoBehaviour>();
-
-        foreach (var behaviour in allBehaviours)
-        {
-            string scriptName = behaviour.GetType().Name;
-            foreach (var targetName in raycastScriptNames)
-            {
-                if (scriptName == targetName)
-                {
-                    found.Add(behaviour);
-                    break;
-                }
-            }
-        }
-
-        return found.ToArray();
-    }
+	private MonoBehaviour[] FindRaycastScriptsByNames()
+	{
+		MonoBehaviour[] array = Object.FindObjectsOfType<MonoBehaviour>();
+		List<MonoBehaviour> list = new List<MonoBehaviour>();
+		MonoBehaviour[] array2 = array;
+		foreach (MonoBehaviour monoBehaviour in array2)
+		{
+			string text = monoBehaviour.GetType().Name;
+			string[] array3 = raycastScriptNames;
+			foreach (string text2 in array3)
+			{
+				if (text == text2)
+				{
+					list.Add(monoBehaviour);
+					break;
+				}
+			}
+		}
+		return list.ToArray();
+	}
 }

@@ -1,72 +1,73 @@
-using UnityEngine;
+using System;
 using System.Collections.Generic;
+using UnityEngine;
 
 public class ObjectDeletionManager : MonoBehaviour
 {
-    [System.Serializable]
-    public class ObjectDeletionRule
-    {
-        public GameObject targetObject; // Object to delete
-        public List<string> requiredBools; // Bools that must be true
-    }
+	[Serializable]
+	public class ObjectDeletionRule
+	{
+		public GameObject targetObject;
 
-    public List<ObjectDeletionRule> deletionRules = new List<ObjectDeletionRule>();
+		public List<string> requiredBools;
+	}
 
-    private void Start()
-    {
-        LoadDeletedObjects();
-        CheckAndDeleteObjects();
-    }
+	public List<ObjectDeletionRule> deletionRules = new List<ObjectDeletionRule>();
 
-    private void OnEnable()
-    {
-        BoolManager.Instance.OnBoolUpdated += CheckAndDeleteObjects; // Subscribe to bool changes
-    }
+	private void Start()
+	{
+		LoadDeletedObjects();
+		CheckAndDeleteObjects();
+	}
 
-    private void OnDisable()
-    {
-        if (BoolManager.Instance != null)
-        {
-            BoolManager.Instance.OnBoolUpdated -= CheckAndDeleteObjects;
-        }
-    }
+	private void OnEnable()
+	{
+		BoolManager.Instance.OnBoolUpdated += CheckAndDeleteObjects;
+	}
 
-    private void CheckAndDeleteObjects()
-    {
-        foreach (var rule in deletionRules)
-        {
-            if (rule.targetObject != null && !PlayerPrefs.HasKey(rule.targetObject.name))
-            {
-                bool allBoolsTrue = true;
+	private void OnDisable()
+	{
+		if (BoolManager.Instance != null)
+		{
+			BoolManager.Instance.OnBoolUpdated -= CheckAndDeleteObjects;
+		}
+	}
 
-                foreach (string boolKey in rule.requiredBools)
-                {
-                    if (!BoolManager.Instance.GetBool(boolKey))
-                    {
-                        allBoolsTrue = false;
-                        break;
-                    }
-                }
+	private void CheckAndDeleteObjects()
+	{
+		foreach (ObjectDeletionRule deletionRule in deletionRules)
+		{
+			if (!(deletionRule.targetObject != null) || PlayerPrefs.HasKey(deletionRule.targetObject.name))
+			{
+				continue;
+			}
+			bool flag = true;
+			foreach (string requiredBool in deletionRule.requiredBools)
+			{
+				if (!BoolManager.Instance.GetBool(requiredBool))
+				{
+					flag = false;
+					break;
+				}
+			}
+			if (flag)
+			{
+				Debug.Log("Deleting object: " + deletionRule.targetObject.name);
+				PlayerPrefs.SetInt(deletionRule.targetObject.name, 1);
+				UnityEngine.Object.Destroy(deletionRule.targetObject);
+			}
+		}
+	}
 
-                if (allBoolsTrue)
-                {
-                    Debug.Log($"Deleting object: {rule.targetObject.name}");
-                    PlayerPrefs.SetInt(rule.targetObject.name, 1);
-                    Destroy(rule.targetObject);
-                }
-            }
-        }
-    }
-
-    private void LoadDeletedObjects()
-    {
-        foreach (var rule in deletionRules)
-        {
-            if (PlayerPrefs.GetInt(rule.targetObject.name, 0) == 1)
-            {
-                Debug.Log($"Object {rule.targetObject.name} was previously deleted.");
-                Destroy(rule.targetObject);
-            }
-        }
-    }
+	private void LoadDeletedObjects()
+	{
+		foreach (ObjectDeletionRule deletionRule in deletionRules)
+		{
+			if (PlayerPrefs.GetInt(deletionRule.targetObject.name, 0) == 1)
+			{
+				Debug.Log("Object " + deletionRule.targetObject.name + " was previously deleted.");
+				UnityEngine.Object.Destroy(deletionRule.targetObject);
+			}
+		}
+	}
 }

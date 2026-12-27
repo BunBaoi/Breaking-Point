@@ -1,450 +1,385 @@
-using UnityEngine;
-using TMPro;
-using UnityEngine.InputSystem;
-using UnityEngine.UI;
 using System.Collections.Generic;
+using TMPro;
+using UnityEngine;
+using UnityEngine.InputSystem;
 
 public class NPCDialogue : MonoBehaviour
 {
-    [Header("Dialogue Settings")]
-    [SerializeField] private DialogueTree npcDialogueTree;
-    [SerializeField] private CompanionScript companionScript;
-    [SerializeField] private string dialogueKey = "DialogueTriggered";
-
-    [Header("Interact Text")]
-    [SerializeField] private GameObject interactTextPrefab;
-    [SerializeField] private float yAxis = 0.1f;
-    [SerializeField] private float defaultYAxis = 0.9f;
-
-    [Header("Testing Purposes")]
-    [SerializeField] private bool playerInRange = false; // Is player in range?
-    [SerializeField] private bool isDialoguePressed;
-
-    [Header("Keybinds")]
-    [SerializeField] private InputActionAsset inputActions;
-    [SerializeField] private string interactActionName = "Interact";
-    // [SerializeField] private KeyCode clearPlayerPrefs = KeyCode.C;
-
-    [Header("Bool Conditions")]
-    [SerializeField] private List<string> requiredBoolKeysTrue = new List<string>();
-    [SerializeField] private List<string> requiredBoolKeysFalse = new List<string>();
-
-    private GameObject interactTextInstance;
-    private Transform player;
-    private GameObject iconObject;
-    private SpriteRenderer spriteRenderer;
-
-    private InputAction interactAction;
-
-    void Awake()
-    {
-        // If inputActions is not assigned via the inspector, load it from the Resources/Keybinds folder
-        if (inputActions == null)
-        {
-            // Load from the "Keybinds" folder in Resources
-            inputActions = Resources.Load<InputActionAsset>("Keybinds/PlayerInputs");
-
-            if (inputActions == null)
-            {
-                Debug.LogError("PlayerInputs asset not found in Resources/Keybinds folder!");
-            }
-        }
-    }
-
-    private void Start()
-    {
-        // isDialoguePressed = PlayerPrefs.GetInt(dialogueKey, 0) == 1;
-
-        // Find the action dynamically using the interactActionName string
-        interactAction = inputActions.FindAction(interactActionName);
-
-        if (interactAction != null)
-        {
-            interactAction.Enable(); // Enable the action
-        }
-        else
-        {
-            Debug.LogError($"Input action '{interactActionName}' not found in Input Action Asset!");
-        }
-    }
-
-    void ShowInteractText()
-    {
-        if (DialogueManager.Instance.GetDialogueProgress(npcDialogueTree.treeID))
-        {
-            Debug.Log("Dialogue with treeID " + npcDialogueTree.treeID + " has already been completed.");
-            return;
-        }
-
-        if (!isDialoguePressed && interactTextPrefab != null && interactTextInstance == null && CanStartDialogue())
-        {
-            interactTextInstance = Instantiate(interactTextPrefab);
-            interactTextInstance.SetActive(false);
-
-            interactTextInstance.transform.SetParent(transform, false);
-
-            Transform objectColliderTransform = transform.Find("NPC Mesh");
-
-            if (objectColliderTransform != null)
-            {
-                Collider objectCollider = objectColliderTransform.GetComponent<Collider>();
-
-                if (objectCollider != null)
-                {
-                    Vector3 objectTopWorldPos = objectCollider.bounds.max;
-
-                    // Convert the world position to local position relative to the parent
-                    Vector3 pickUpTopLocalPos = interactTextInstance.transform.InverseTransformPoint(objectTopWorldPos);
-
-                    Transform playerTransform = GameObject.FindGameObjectWithTag("Player")?.transform;
-
-                    PositionAndRotateInteractText(playerTransform, false);
-
-                }
-                else
-                {
-                    interactTextInstance.transform.localPosition = new Vector3(0, defaultYAxis, 0.3f);
-                }
-            }
-            else
-            {
-                interactTextInstance.transform.localPosition = new Vector3(0, defaultYAxis, 0.3f);
-            }
-
-            string interactText = "Talk"; // Default text
-
-            KeyBinding keyBinding = KeyBindingManager.Instance.GetKeybinding(interactActionName);
-
-            // Update text dynamically to match the correct keybinding based on input device
-            TextMeshPro textMesh = interactTextInstance.GetComponent<TextMeshPro>();
-            if (textMesh != null)
-            {
-                textMesh.text = "Talk";
-
-                // Now check if we have a keybinding sprite
-                if (keyBinding != null)
-                {
-                    Sprite icon = KeyBindingManager.Instance.IsUsingController() ? keyBinding.controllerSprite : keyBinding.keySprite;
-
-                    // If the sprite exists, display it next to the text
-                    if (icon != null)
-                    {
-                        iconObject = new GameObject("KeybindIcon");
-                        iconObject.transform.SetParent(interactTextInstance.transform);
-
-                        float horizontalOffset = -textMesh.preferredWidth / 2 - 0.04f;
-                        iconObject.transform.localPosition = new Vector3(horizontalOffset, 0f, 0);
-                        iconObject.transform.rotation = interactTextInstance.transform.rotation;
-
-                        // Add a SpriteRenderer to display the icon
-                        spriteRenderer = iconObject.AddComponent<SpriteRenderer>();
-                        spriteRenderer.sprite = icon;
-                        spriteRenderer.sortingOrder = 1;
-
-                        UpdateSpriteScale();
-
-                        UpdateSprite(iconObject.gameObject, interactActionName);
-                    }
-                    else
-                    {
-                        string keyText = "";
-
-                        var interactAction = inputActions.FindAction(interactActionName);
-
-                        if (interactAction != null)
-                        {
-                            // If using a controller, get the second binding (controller binding)
-                            if (KeyBindingManager.Instance.IsUsingController())
-                            {
-                                keyText = interactAction.bindings[1].ToDisplayString(); 
-                            }
-                            else
-                            {
-                                keyText = interactAction.bindings[0].ToDisplayString();
-                            }
-
-                            keyText = keyText.Replace("Press ", "").Trim(); // Removes "Press" and any extra spaces
-
-                            interactText = $"[{keyText}] Talk";
-                        }
-                        else
-                        {
-                            Debug.LogError("Interact action not found in InputActionAsset");
-                        }
-                    }
-
-                    textMesh.text = interactText;
-                }
-            }
-        }
-    }
-
-    void HideInteractText()
-    {
-        if (interactTextInstance != null)
-        {
-            Destroy(interactTextInstance);
-            interactTextInstance = null;
-        }
-    }
-
-    void UpdateSpriteScale()
-    {
-        if (spriteRenderer == null) return;
-
-        // Get the keybinding and check the device being used (controller or keyboard/mouse)
-        InputAction action = inputActions.FindAction(interactActionName);
-        if (action == null) return;
-
-        int bindingIndex = KeyBindingManager.Instance.IsUsingController() ? 1 : 0;
-        if (action.bindings.Count <= bindingIndex) return;
-
-        InputBinding binding = action.bindings[bindingIndex];
-        string boundKeyOrButton = KeyBindingManager.Instance.GetSanitisedKeyName(binding.effectivePath);
-        if (string.IsNullOrEmpty(boundKeyOrButton))
-        {
-            Debug.LogWarning($"No key binding found for action: {interactActionName}");
-            return;
-        }
-
-        Debug.Log($"Bound Key or Button for action '{interactActionName}': {boundKeyOrButton}");
-
-        // Check if it's a mouse button
-        bool isMouseButton = boundKeyOrButton.Contains("Mouse") || boundKeyOrButton.Contains("Click") || boundKeyOrButton.Contains("Scroll") 
-            || boundKeyOrButton.Contains("leftStick") || boundKeyOrButton.Contains("rightStick");
-
-        // Set the scale based on whether it's a mouse button or not
-        float scale = isMouseButton ? 0.2f : 0.08f;
-        spriteRenderer.transform.localScale = new Vector3(scale, scale, scale);
-    }
-
-    private void OnTriggerEnter(Collider other)
-    {
-        if (other.CompareTag("Player"))
-        {
-            playerInRange = true;
-            player = other.transform;
-        }
-    }
-
-    private void UpdateSprite(GameObject iconObject, string actionName)
-    {
-        if (KeyBindingManager.Instance == null || iconObject == null || inputActions == null) return;
-
-        InputAction action = inputActions.FindAction(actionName);
-        if (action == null) return;
-
-        int bindingIndex = KeyBindingManager.Instance.IsUsingController() ? 1 : 0;
-        if (action.bindings.Count <= bindingIndex) return;
-
-        InputBinding binding = action.bindings[bindingIndex];
-
-        string boundKeyOrButton = KeyBindingManager.Instance.GetSanitisedKeyName(binding.effectivePath);
-        if (string.IsNullOrEmpty(boundKeyOrButton))
-        {
-            Debug.LogWarning($"No key binding found for action: {actionName}");
-            return;
-        }
-
-        bool isUsingController = KeyBindingManager.Instance.IsUsingController();
-
-        KeyBinding keyBinding = KeyBindingManager.Instance.GetKeybinding(actionName);
-        if (keyBinding == null) return;
-
-        SpriteRenderer spriteRenderer = iconObject.GetComponent<SpriteRenderer>();
-
-        spriteRenderer.sprite = KeyBindingManager.Instance.IsUsingController() ? keyBinding.controllerSprite : keyBinding.keySprite;
-
-        Animator animator = iconObject.GetComponent<Animator>();
-        if (animator == null)
-        {
-            animator = iconObject.AddComponent<Animator>();
-        }
-
-        animator.enabled = true; // Ensure animator is enabled
-
-        string folderPath = isUsingController ? "UI/Controller/" : "UI/Keyboard/";
-        string animatorName = KeyBindingManager.Instance.GetSanitisedKeyName(boundKeyOrButton) + ".sprite";
-        RuntimeAnimatorController assignedAnimator = Resources.Load<RuntimeAnimatorController>(folderPath + animatorName);
-
-        if (assignedAnimator != null)
-        {
-            animator.runtimeAnimatorController = assignedAnimator;
-            Debug.Log($"Assigned animator '{animatorName}' to {iconObject.name}");
-        }
-        else
-        {
-            Debug.LogError($"Animator '{animatorName}' not found in {folderPath}");
-        }
-    }
-
-    void PositionAndRotateInteractText(Transform targetPlayer, bool smooth = false)
-    {
-        if (interactTextInstance == null || targetPlayer == null) return;
-
-        // Flattened direction to player (ignores Y)
-        Vector3 toPlayer = targetPlayer.position - transform.position;
-        toPlayer.y = 0;
-        toPlayer.Normalize();
-
-        // Calculate the desired position in front of the NPC (in world space)
-        Vector3 frontOfNPC = transform.position + toPlayer * 0.3f;
-        frontOfNPC.y += yAxis; // You control the Y position
-
-        // Smooth or snap to position
-        if (smooth)
-        {
-            interactTextInstance.transform.position = Vector3.Lerp(
-                interactTextInstance.transform.position,
-                frontOfNPC,
-                Time.deltaTime * 15f
-            );
-        }
-        else
-        {
-            interactTextInstance.transform.position = frontOfNPC;
-        }
-
-        // Look at player, but stay horizontal
-        Vector3 lookDirection = targetPlayer.position - interactTextInstance.transform.position;
-        lookDirection.y = 0;
-
-        if (lookDirection != Vector3.zero)
-        {
-            interactTextInstance.transform.rotation = Quaternion.LookRotation(lookDirection);
-        }
-    }
-
-    private void OnTriggerStay(Collider other)
-    {
-        if (other.CompareTag("Player") && playerInRange)
-        {
-            if (interactTextInstance != null)
-            {
-                UpdateSprite(iconObject.gameObject, interactActionName);
-
-                PositionAndRotateInteractText(player, true);
-                interactTextInstance.SetActive(true);
-            }
-        }
-    }
-
-    private void OnTriggerExit(Collider other)
-    {
-        if (other.CompareTag("Player"))
-        {
-            playerInRange = false;
-            player = null;
-            Debug.Log("Player exited NPC trigger zone.");
-
-            HideInteractText();
-        }
-    }
-
-    private void Update()
-    {
-        GameObject playerCamera = GameObject.FindGameObjectWithTag("PlayerCamera");
-        if (playerInRange && interactTextInstance != null && player != null)
-        {
-            if (playerCamera != null)
-            {
-                Vector3 lookDirection = player.position - interactTextInstance.transform.position;
-                lookDirection.y = 0; // Keep the text rotation horizontal (no vertical tilt)
-
-                interactTextInstance.transform.forward = -lookDirection.normalized;
-
-                Vector3 currentEulerAngles = interactTextInstance.transform.eulerAngles;
-
-                // Set the Y rotation of the interaction text based on the camera's X rotation
-                currentEulerAngles.x = playerCamera.transform.eulerAngles.x;
-                interactTextInstance.transform.eulerAngles = currentEulerAngles;
-            }
-        }
-
-        RaycastHit hit;
-        Ray ray = new Ray(playerCamera.transform.position, playerCamera.transform.forward);
-
-        int layerMask = ~LayerMask.GetMask("Ignore Raycast");
-        if (Physics.Raycast(ray, out hit, 3f, layerMask, QueryTriggerInteraction.Ignore))
-        {
-            Debug.Log("Raycast hit: " + hit.collider.name);
-            if (hit.collider != null && hit.collider.gameObject.name == "NPC Mesh" && hit.collider.transform.IsChildOf(transform) && playerInRange)
-            {
-                ShowInteractText();
-                // Check if the interact key is pressed
-                if (playerInRange && interactAction.triggered && !isDialoguePressed && CanStartDialogue())
-                {
-                    /*isDialoguePressed = true;
-                    PlayerPrefs.SetInt(dialogueKey, 1);
-                    PlayerPrefs.Save();*/
-                    StartDialogue();
-
-                    HideInteractText();
-                }
-            }
-            else
-            {
-                HideInteractText();
-            }
-        }
-        else
-        {
-            HideInteractText();
-        }
-
-        if (spriteRenderer != null)
-        {
-            // Dynamically update sprite scale if keybinding changes during the game
-            UpdateSpriteScale();
-        }
-
-        /*if (Input.GetKeyDown(clearPlayerPrefs))
-        {
-            ClearPlayerPrefs();
-        }*/
-    }
-
-    private bool CanStartDialogue()
-    {
-        // Check if all required bool conditions are met (true or false based on lists)
-        foreach (string boolKey in requiredBoolKeysTrue)
-        {
-            if (!BoolManager.Instance.GetBool(boolKey))
-            {
-                return false; // If any bool is false when it should be true, return false
-            }
-        }
-
-        foreach (string boolKey in requiredBoolKeysFalse)
-        {
-            if (BoolManager.Instance.GetBool(boolKey))
-            {
-                return false; // If any bool is true when it should be false, return false
-            }
-        }
-
-        return true; // All conditions are met, return true
-    }
-
-    private void StartDialogue()
-    {
-        if (npcDialogueTree != null)
-        {
-            DialogueManager.Instance.StartDialogue(npcDialogueTree);
-
-            if (CallingCompanionMethods.Instance != null)
-            {
-                CallingCompanionMethods.Instance.CallTeleportToPlayer();
-                CallingCompanionMethods.Instance.CallFacePlayer();
-            }
-        }
-    }
-
-    private void ClearPlayerPrefs()
-    {
-        PlayerPrefs.DeleteAll();
-        PlayerPrefs.Save();
-        Debug.Log("PlayerPrefs cleared!");
-        isDialoguePressed = false;
-    }
+	[Header("Dialogue Settings")]
+	[SerializeField]
+	private DialogueTree npcDialogueTree;
+
+	[SerializeField]
+	private CompanionScript companionScript;
+
+	[SerializeField]
+	private string dialogueKey = "DialogueTriggered";
+
+	[Header("Interact Text")]
+	[SerializeField]
+	private GameObject interactTextPrefab;
+
+	[SerializeField]
+	private float yAxis = 0.1f;
+
+	[SerializeField]
+	private float defaultYAxis = 0.9f;
+
+	[Header("Testing Purposes")]
+	[SerializeField]
+	private bool playerInRange;
+
+	[SerializeField]
+	private bool isDialoguePressed;
+
+	[Header("Keybinds")]
+	[SerializeField]
+	private InputActionAsset inputActions;
+
+	[SerializeField]
+	private string interactActionName = "Interact";
+
+	[Header("Bool Conditions")]
+	[SerializeField]
+	private List<string> requiredBoolKeysTrue = new List<string>();
+
+	[SerializeField]
+	private List<string> requiredBoolKeysFalse = new List<string>();
+
+	private GameObject interactTextInstance;
+
+	private Transform player;
+
+	private GameObject iconObject;
+
+	private SpriteRenderer spriteRenderer;
+
+	private InputAction interactAction;
+
+	private void Awake()
+	{
+		if (inputActions == null)
+		{
+			inputActions = Resources.Load<InputActionAsset>("Keybinds/PlayerInputs");
+			if (inputActions == null)
+			{
+				Debug.LogError("PlayerInputs asset not found in Resources/Keybinds folder!");
+			}
+		}
+	}
+
+	private void Start()
+	{
+		interactAction = inputActions.FindAction(interactActionName);
+		if (interactAction != null)
+		{
+			interactAction.Enable();
+		}
+		else
+		{
+			Debug.LogError("Input action '" + interactActionName + "' not found in Input Action Asset!");
+		}
+	}
+
+	private void ShowInteractText()
+	{
+		if (DialogueManager.Instance.GetDialogueProgress(npcDialogueTree.treeID))
+		{
+			Debug.Log("Dialogue with treeID " + npcDialogueTree.treeID + " has already been completed.");
+		}
+		else
+		{
+			if (isDialoguePressed || !(interactTextPrefab != null) || !(interactTextInstance == null) || !CanStartDialogue())
+			{
+				return;
+			}
+			interactTextInstance = Object.Instantiate(interactTextPrefab);
+			interactTextInstance.SetActive(value: false);
+			interactTextInstance.transform.SetParent(base.transform, worldPositionStays: false);
+			Transform transform = base.transform.Find("NPC Mesh");
+			if (transform != null)
+			{
+				Collider component = transform.GetComponent<Collider>();
+				if (component != null)
+				{
+					Vector3 max = component.bounds.max;
+					interactTextInstance.transform.InverseTransformPoint(max);
+					Transform targetPlayer = GameObject.FindGameObjectWithTag("Player")?.transform;
+					PositionAndRotateInteractText(targetPlayer);
+				}
+				else
+				{
+					interactTextInstance.transform.localPosition = new Vector3(0f, defaultYAxis, 0.3f);
+				}
+			}
+			else
+			{
+				interactTextInstance.transform.localPosition = new Vector3(0f, defaultYAxis, 0.3f);
+			}
+			string text = "Talk";
+			KeyBinding keybinding = KeyBindingManager.Instance.GetKeybinding(interactActionName);
+			TextMeshPro component2 = interactTextInstance.GetComponent<TextMeshPro>();
+			if (!(component2 != null))
+			{
+				return;
+			}
+			component2.text = "Talk";
+			if (keybinding == null)
+			{
+				return;
+			}
+			Sprite sprite = (KeyBindingManager.Instance.IsUsingController() ? keybinding.controllerSprite : keybinding.keySprite);
+			if (sprite != null)
+			{
+				iconObject = new GameObject("KeybindIcon");
+				iconObject.transform.SetParent(interactTextInstance.transform);
+				float x = (0f - component2.preferredWidth) / 2f - 0.04f;
+				iconObject.transform.localPosition = new Vector3(x, 0f, 0f);
+				iconObject.transform.rotation = interactTextInstance.transform.rotation;
+				spriteRenderer = iconObject.AddComponent<SpriteRenderer>();
+				spriteRenderer.sprite = sprite;
+				spriteRenderer.sortingOrder = 1;
+				UpdateSpriteScale();
+				UpdateSprite(iconObject.gameObject, interactActionName);
+			}
+			else
+			{
+				string text2 = "";
+				InputAction inputAction = inputActions.FindAction(interactActionName);
+				if (inputAction != null)
+				{
+					text2 = ((!KeyBindingManager.Instance.IsUsingController()) ? inputAction.bindings[0].ToDisplayString() : inputAction.bindings[1].ToDisplayString());
+					text2 = text2.Replace("Press ", "").Trim();
+					text = "[" + text2 + "] Talk";
+				}
+				else
+				{
+					Debug.LogError("Interact action not found in InputActionAsset");
+				}
+			}
+			component2.text = text;
+		}
+	}
+
+	private void HideInteractText()
+	{
+		if (interactTextInstance != null)
+		{
+			Object.Destroy(interactTextInstance);
+			interactTextInstance = null;
+		}
+	}
+
+	private void UpdateSpriteScale()
+	{
+		if (spriteRenderer == null)
+		{
+			return;
+		}
+		InputAction inputAction = inputActions.FindAction(interactActionName);
+		if (inputAction == null)
+		{
+			return;
+		}
+		int num = (KeyBindingManager.Instance.IsUsingController() ? 1 : 0);
+		if (inputAction.bindings.Count > num)
+		{
+			InputBinding inputBinding = inputAction.bindings[num];
+			string sanitisedKeyName = KeyBindingManager.Instance.GetSanitisedKeyName(inputBinding.effectivePath);
+			if (string.IsNullOrEmpty(sanitisedKeyName))
+			{
+				Debug.LogWarning("No key binding found for action: " + interactActionName);
+				return;
+			}
+			Debug.Log("Bound Key or Button for action '" + interactActionName + "': " + sanitisedKeyName);
+			float num2 = ((sanitisedKeyName.Contains("Mouse") || sanitisedKeyName.Contains("Click") || sanitisedKeyName.Contains("Scroll") || sanitisedKeyName.Contains("leftStick") || sanitisedKeyName.Contains("rightStick")) ? 0.2f : 0.08f);
+			spriteRenderer.transform.localScale = new Vector3(num2, num2, num2);
+		}
+	}
+
+	private void OnTriggerEnter(Collider other)
+	{
+		if (other.CompareTag("Player"))
+		{
+			playerInRange = true;
+			player = other.transform;
+		}
+	}
+
+	private void UpdateSprite(GameObject iconObject, string actionName)
+	{
+		if (KeyBindingManager.Instance == null || iconObject == null || inputActions == null)
+		{
+			return;
+		}
+		InputAction inputAction = inputActions.FindAction(actionName);
+		if (inputAction == null)
+		{
+			return;
+		}
+		int num = (KeyBindingManager.Instance.IsUsingController() ? 1 : 0);
+		if (inputAction.bindings.Count <= num)
+		{
+			return;
+		}
+		InputBinding inputBinding = inputAction.bindings[num];
+		string sanitisedKeyName = KeyBindingManager.Instance.GetSanitisedKeyName(inputBinding.effectivePath);
+		if (string.IsNullOrEmpty(sanitisedKeyName))
+		{
+			Debug.LogWarning("No key binding found for action: " + actionName);
+			return;
+		}
+		bool flag = KeyBindingManager.Instance.IsUsingController();
+		KeyBinding keybinding = KeyBindingManager.Instance.GetKeybinding(actionName);
+		if (keybinding != null)
+		{
+			iconObject.GetComponent<SpriteRenderer>().sprite = (KeyBindingManager.Instance.IsUsingController() ? keybinding.controllerSprite : keybinding.keySprite);
+			Animator animator = iconObject.GetComponent<Animator>();
+			if (animator == null)
+			{
+				animator = iconObject.AddComponent<Animator>();
+			}
+			animator.enabled = true;
+			string text = (flag ? "UI/Controller/" : "UI/Keyboard/");
+			string text2 = KeyBindingManager.Instance.GetSanitisedKeyName(sanitisedKeyName) + ".sprite";
+			RuntimeAnimatorController runtimeAnimatorController = Resources.Load<RuntimeAnimatorController>(text + text2);
+			if (runtimeAnimatorController != null)
+			{
+				animator.runtimeAnimatorController = runtimeAnimatorController;
+				Debug.Log("Assigned animator '" + text2 + "' to " + iconObject.name);
+			}
+			else
+			{
+				Debug.LogError("Animator '" + text2 + "' not found in " + text);
+			}
+		}
+	}
+
+	private void PositionAndRotateInteractText(Transform targetPlayer, bool smooth = false)
+	{
+		if (!(interactTextInstance == null) && !(targetPlayer == null))
+		{
+			Vector3 vector = targetPlayer.position - base.transform.position;
+			vector.y = 0f;
+			vector.Normalize();
+			Vector3 vector2 = base.transform.position + vector * 0.3f;
+			vector2.y += yAxis;
+			if (smooth)
+			{
+				interactTextInstance.transform.position = Vector3.Lerp(interactTextInstance.transform.position, vector2, Time.deltaTime * 15f);
+			}
+			else
+			{
+				interactTextInstance.transform.position = vector2;
+			}
+			Vector3 vector3 = targetPlayer.position - interactTextInstance.transform.position;
+			vector3.y = 0f;
+			if (vector3 != Vector3.zero)
+			{
+				interactTextInstance.transform.rotation = Quaternion.LookRotation(vector3);
+			}
+		}
+	}
+
+	private void OnTriggerStay(Collider other)
+	{
+		if (other.CompareTag("Player") && playerInRange && interactTextInstance != null)
+		{
+			UpdateSprite(iconObject.gameObject, interactActionName);
+			PositionAndRotateInteractText(player, smooth: true);
+			interactTextInstance.SetActive(value: true);
+		}
+	}
+
+	private void OnTriggerExit(Collider other)
+	{
+		if (other.CompareTag("Player"))
+		{
+			playerInRange = false;
+			player = null;
+			Debug.Log("Player exited NPC trigger zone.");
+			HideInteractText();
+		}
+	}
+
+	private void Update()
+	{
+		GameObject gameObject = GameObject.FindGameObjectWithTag("PlayerCamera");
+		if (playerInRange && interactTextInstance != null && player != null && gameObject != null)
+		{
+			Vector3 vector = player.position - interactTextInstance.transform.position;
+			vector.y = 0f;
+			interactTextInstance.transform.forward = -vector.normalized;
+			Vector3 eulerAngles = interactTextInstance.transform.eulerAngles;
+			eulerAngles.x = gameObject.transform.eulerAngles.x;
+			interactTextInstance.transform.eulerAngles = eulerAngles;
+		}
+		Ray ray = new Ray(gameObject.transform.position, gameObject.transform.forward);
+		int layerMask = ~LayerMask.GetMask("Ignore Raycast");
+		if (Physics.Raycast(ray, out var hitInfo, 3f, layerMask, QueryTriggerInteraction.Ignore))
+		{
+			Debug.Log("Raycast hit: " + hitInfo.collider.name);
+			if (hitInfo.collider != null && hitInfo.collider.gameObject.name == "NPC Mesh" && hitInfo.collider.transform.IsChildOf(base.transform) && playerInRange)
+			{
+				ShowInteractText();
+				if (playerInRange && interactAction.triggered && !isDialoguePressed && CanStartDialogue())
+				{
+					StartDialogue();
+					HideInteractText();
+				}
+			}
+			else
+			{
+				HideInteractText();
+			}
+		}
+		else
+		{
+			HideInteractText();
+		}
+		if (spriteRenderer != null)
+		{
+			UpdateSpriteScale();
+		}
+	}
+
+	private bool CanStartDialogue()
+	{
+		foreach (string item in requiredBoolKeysTrue)
+		{
+			if (!BoolManager.Instance.GetBool(item))
+			{
+				return false;
+			}
+		}
+		foreach (string item2 in requiredBoolKeysFalse)
+		{
+			if (BoolManager.Instance.GetBool(item2))
+			{
+				return false;
+			}
+		}
+		return true;
+	}
+
+	private void StartDialogue()
+	{
+		if (npcDialogueTree != null)
+		{
+			DialogueManager.Instance.StartDialogue(npcDialogueTree);
+			if (CallingCompanionMethods.Instance != null)
+			{
+				CallingCompanionMethods.Instance.CallTeleportToPlayer();
+				CallingCompanionMethods.Instance.CallFacePlayer();
+			}
+		}
+	}
+
+	private void ClearPlayerPrefs()
+	{
+		PlayerPrefs.DeleteAll();
+		PlayerPrefs.Save();
+		Debug.Log("PlayerPrefs cleared!");
+		isDialoguePressed = false;
+	}
 }

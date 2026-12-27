@@ -1,84 +1,84 @@
+using Cinemachine;
 using UnityEngine;
 using UnityEngine.InputSystem;
-using Cinemachine;
-using TMPro;
 
 public class CameraController : MonoBehaviour
 {
-    [Header("Camera Settings")]
-    public float mouseSensitivity = 100f;
-    public Transform playerBody;
+	[Header("Camera Settings")]
+	public float mouseSensitivity = 100f;
 
-    [Header("Cinemachine")]
-    public CinemachineVirtualCamera virtualCamera;
+	public Transform playerBody;
 
-    [Header("Keybinds")]
-    [SerializeField] private InputActionAsset inputActions;
-    [SerializeField] private string lookName = "Look";
+	[Header("Cinemachine")]
+	public CinemachineVirtualCamera virtualCamera;
 
-    [SerializeField] private bool canLook = true;
-    private InputAction lookAction;
-    private Vector2 lookInput;
-    public float xRotation = 0f;
+	[Header("Keybinds")]
+	[SerializeField]
+	private InputActionAsset inputActions;
 
-    void Awake()
-    {
-        if (inputActions == null)
-        {
-            inputActions = Resources.Load<InputActionAsset>("Keybinds/PlayerInputs");
-            if (inputActions == null)
-            {
-                Debug.LogError("PlayerInputs asset not found in Resources/Keybinds folder!");
-            }
-        }
-    }
+	[SerializeField]
+	private string lookName = "Look";
 
-    void Start()
-    {
-        Cursor.lockState = CursorLockMode.Locked;
+	[SerializeField]
+	private bool canLook = true;
 
-        lookAction = inputActions.FindAction(lookName);
-        if (lookAction != null)
-        {
-            lookAction.Enable();
-        }
-        else
-        {
-            Debug.LogError($"Input action '{lookName}' not found in Input Action Asset!");
-        }
-    }
+	private InputAction lookAction;
 
-    void Update()
-    {
-        if (canLook)
-        {
-            HandleLook();
-        }
-    }
+	private Vector2 lookInput;
 
-    void HandleLook()
-    {
-        if (playerBody == null || virtualCamera == null || lookAction == null) return;
+	public float xRotation;
 
-        mouseSensitivity = SettingsManager.Instance.GetMouseSensitivity();
+	private void Awake()
+	{
+		if (inputActions == null)
+		{
+			inputActions = Resources.Load<InputActionAsset>("Keybinds/PlayerInputs");
+			if (inputActions == null)
+			{
+				Debug.LogError("PlayerInputs asset not found in Resources/Keybinds folder!");
+			}
+		}
+	}
 
-        lookInput = lookAction.ReadValue<Vector2>();
+	private void Start()
+	{
+		Cursor.lockState = CursorLockMode.Locked;
+		lookAction = inputActions.FindAction(lookName);
+		if (lookAction != null)
+		{
+			lookAction.Enable();
+		}
+		else
+		{
+			Debug.LogError("Input action '" + lookName + "' not found in Input Action Asset!");
+		}
+	}
 
-        float mouseX = lookInput.x * mouseSensitivity * Time.deltaTime;
-        float mouseY = lookInput.y * mouseSensitivity * Time.deltaTime;
+	private void Update()
+	{
+		if (canLook)
+		{
+			HandleLook();
+		}
+	}
 
-        xRotation -= mouseY;
-        xRotation = Mathf.Clamp(xRotation, -90f, 90f);
+	private void HandleLook()
+	{
+		if (!(playerBody == null) && !(virtualCamera == null) && lookAction != null)
+		{
+			mouseSensitivity = SettingsManager.Instance.GetMouseSensitivity();
+			lookInput = lookAction.ReadValue<Vector2>();
+			float num = lookInput.x * mouseSensitivity * Time.deltaTime;
+			float num2 = lookInput.y * mouseSensitivity * Time.deltaTime;
+			xRotation -= num2;
+			xRotation = Mathf.Clamp(xRotation, -90f, 90f);
+			virtualCamera.transform.localRotation = Quaternion.Euler(xRotation, 0f, 0f);
+			playerBody.Rotate(Vector3.up * num);
+		}
+	}
 
-        // Rotate the Cinemachine Virtual Camera for up/down look
-        virtualCamera.transform.localRotation = Quaternion.Euler(xRotation, 0f, 0f);
-
-        // Rotate the player body for left/right look
-        playerBody.Rotate(Vector3.up * mouseX);
-    }
-
-    public void SetLookState(bool state)
-    {
-        canLook = state;
-    }
+	public void SetLookState(bool state)
+	{
+		canLook = state;
+	}
 }

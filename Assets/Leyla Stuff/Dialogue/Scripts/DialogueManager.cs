@@ -1,1325 +1,1174 @@
-using UnityEngine;
-using TMPro;
-using UnityEngine.UI;
 using System.Collections;
 using System.Collections.Generic;
+using FMOD.Studio;
 using FMODUnity;
+using TMPro;
+using UnityEngine;
 using UnityEngine.InputSystem;
+using UnityEngine.UI;
 
 public class DialogueManager : MonoBehaviour
 {
-    public static DialogueManager Instance;
-
-    [Header("Dialogue Settings")]
-    [SerializeField] private TMP_Text dialogueTextUI;
-    [SerializeField] private GameObject dialoguePanel;
-    // [SerializeField] private TMP_Text npcNameUI;
-    [SerializeField] private Canvas dialogueCanvas;
-    [SerializeField] private GameObject buttonPrefab;
-    [SerializeField] private Transform buttonParent;
-    [SerializeField] private Image nextDialogueIndicatorImage;
-    [SerializeField] private CanvasGroup nextDialogueIndicatorCanvasGroup;
-    [SerializeField] private Camera mainCamera;
-    [SerializeField] private float scrollSpeed = 0.03f;
-    public Dictionary<string, bool> dialogueTreeProgress = new Dictionary<string, bool>();
-
-    [Header("NPC Dialogue Settings")]
-    [SerializeField] private GameObject npcDialogueTextPrefab;
-    private GameObject activeNPCBubble;
-
-    [Header("Colour Settings")]
-    [SerializeField] private string npcNameColorHex = "#D95959"; // Default colour
-    [SerializeField] private string dialogueTextColorHex = "#4DB7C0"; // Default colour
-
-    [Header("Option Button Settings")]
-    [SerializeField] private Color originalColor = Color.white;
-    [SerializeField] private Color hoverColor = Color.yellow;
-    [SerializeField] private Color pressedColor = Color.red;
-    [SerializeField] private float hoverScaleMultiplier = 1.2f;  // Scale multiplier when hovering
-    [SerializeField] private Transform optionIndicatorParent;
-    [SerializeField] private Transform switchOptionsIndicatorParent;
-    [SerializeField] private float optionIndicatorOffset = 0f;
-    [SerializeField] private float scrollIndicatorOffset = 0f;
-
-    private bool isOptionKeyPressed = false;
-
-    [Header("Keybinds")]
-    [SerializeField] private InputActionAsset inputActions;
-    [SerializeField] private KeybindSettings keybindSettings;
-    [SerializeField] private string advanceDialogueName = "Advance Dialogue";
-    [SerializeField] private string selectOptionName = "Select Option";
-    [SerializeField] private string scrollName = "Interaction Scroll";
-
-    [Header("Testing Purposes")]
-    [SerializeField] private bool isTextScrolling = false;
-    [SerializeField] private bool isFullTextShown = false;
-    [SerializeField] private bool optionsAreVisible = false;
-    [SerializeField] private bool isDialogueActive = false;
-
-    [Header("Inventory Setups")]
-    [SerializeField] private InventoryManager inventoryManager;
-    [SerializeField] private Canvas inventoryCanvas;
-    [SerializeField] private GameObject[] playerHands;
-
-    [Header("Automatic Dialogue")]
-    public bool isAutomaticDialogueActive = false;
-    public bool IsAutomaticDialogueActive => isAutomaticDialogueActive;
-
-    [Header("Cooldown Settings")]
-    [SerializeField] private float cooldownTime = 1f;  // Cooldown time in seconds.
-    private float cooldownTimer = 0f;  // Timer to track the cooldown
-    public bool canStartDialogue = true;  // Flag to check if dialogue can start
-
-    private InputAction advanceDialogue;
-    private InputAction selectOption;
-    private InputAction scroll;
-
-    private int selectedOptionIndex = 0;
-    [SerializeField] private GameObject scrollIndicatorPrefab;
-    [SerializeField] private GameObject selectOptionIndicatorPrefab;
-    private GameObject instantiatedScrollIndicator;
-    private GameObject instantiatedSelectOptionIndicator;
-
-    private Coroutine currentLookAtNpcCoroutine;
-    private Coroutine scrollingCoroutine;
-    private Coroutine indicatorCoroutine;
-    private string currentNpcTag = null;
-
-    private List<GameObject> instantiatedButtons = new List<GameObject>();
-
-    private FMOD.Studio.EventInstance currentDialogueEvent;
-    private FMOD.Studio.EventInstance currentSound = default;
-
-    private DialogueTree originalDialogueTree;
-    private int originalIndex;
-    private bool returningToOriginal = false;
-    private DialogueTree currentDialogueTree;
-    private int currentIndex = 0;
-
-    private PlayerMovement playerMovement;
-
-    // access the status variables
-    public bool IsTextScrolling() => isTextScrolling;
-    public bool IsFullTextShown() => isFullTextShown;
-    public bool OptionsAreVisible() => optionsAreVisible;
-    public bool IsDialogueActive() => isDialogueActive;
-
-    // OLD KEYBINDS
-    /* [SerializeField] private string scrollUpName = "Scroll Up";
-    // [SerializeField] private string scrollDownName = "Scroll Down";*/
-    /* public KeyCode advanceKey = KeyCode.Mouse0;
-    [SerializeField] private KeyCode selectOptionKey = KeyCode.F;*/
-
-    private void Awake()
-    {
-        // Find the action dynamically using the interactActionName string
-        advanceDialogue = inputActions.FindAction(advanceDialogueName);
-        selectOption = inputActions.FindAction(selectOptionName);
-        scroll = inputActions.FindAction(scrollName);
-
-        if (advanceDialogue != null)
-        {
-            advanceDialogue.Enable();
-        }
-        else
-        {
-            Debug.LogError($"Input action '{advanceDialogueName}' not found in Input Action Asset!");
-        }
-        if (selectOption != null)
-        {
-            selectOption.Enable();
-        }
-        else
-        {
-            Debug.LogError($"Input action '{selectOptionName}' not found in Input Action Asset!");
-        }
-        if (scroll != null)
-        {
-            scroll.Enable();
-        }
-        else
-        {
-            Debug.LogError($"Input action '{scrollName}' not found in Input Action Asset!");
-        }
-        if (Instance == null)
-        {
-            Instance = this;
-        }
-        else
-        {
-            Destroy(gameObject);
-        }
-
-        // If inputActions is not assigned via the inspector, load it from the Resources/Keybinds folder
-        if (inputActions == null)
-        {
-            // Load from the "Keybinds" folder in Resources
-            inputActions = Resources.Load<InputActionAsset>("Keybinds/PlayerInputs");
-
-            if (inputActions == null)
-            {
-                Debug.LogError("PlayerInputs asset not found in Resources/Keybinds folder!");
-            }
-        }
-
-        if (dialoguePanel != null)
-        {
-            dialoguePanel.SetActive(false);
-        }
-    }
-
-    private void Start()
-    {
-        if (SettingsManager.Instance != null)
-        {
-            scrollSpeed = SettingsManager.Instance.GetScrollSpeed();
-        }
-    }
-
-    private void OnEnable()
-    {
-        KeyBindingManager.OnInputDeviceChanged += UpdateAllIndicatorSprites;
-
-        // Correctly subscribe using a lambda function
-        KeybindSettings.OnKeyBindingsChanged += (_, _) => UpdateAllIndicatorSprites();
-    }
-
-    private void OnDisable()
-    {
-        KeyBindingManager.OnInputDeviceChanged -= UpdateAllIndicatorSprites;
-
-        // Unsubscribe correctly
-        KeybindSettings.OnKeyBindingsChanged -= (_, _) => UpdateAllIndicatorSprites();
-    }
-
-    private void UpdateAllIndicatorSprites()
-    {
-        UpdateAdvanceDialogueIndicatorSprite();
-        UpdateScrollIndicatorSprite();
-        UpdateSelectOptionIndicatorSprite();
-    }
-
-    public void SetInventoryActive(bool isActive)
-    {
-
-        GameObject playerObject = GameObject.FindGameObjectWithTag("Player");
-
-        if (playerObject != null)
-        {
-            inventoryManager = playerObject.GetComponent<InventoryManager>();
-            if (inventoryManager != null)
-            {
-                inventoryManager.enabled = isActive;
-            }
-            Transform inventoryCanvasTransform = playerObject.transform.Find("Inventory Canvas");
-            if (inventoryCanvasTransform != null)
-            {
-                inventoryCanvas = inventoryCanvasTransform.GetComponent<Canvas>();
-                if (inventoryCanvas != null)
-                {
-                    inventoryCanvas.gameObject.SetActive(isActive);
-                }
-            }
-        }
-
-        GameObject leftHand = GameObject.Find("Left Hand");
-        if (leftHand != null)
-        {
-            playerHands[0] = leftHand;
-        }
-
-        GameObject rightHand = GameObject.Find("Right Hand");
-        if (rightHand != null)
-        {
-            playerHands[1] = rightHand;
-        }
-
-        foreach (var hand in playerHands)
-        {
-            if (hand != null)
-            {
-                hand.SetActive(isActive);
-            }
-        }
-    }
-
-    // current state of the dialogue tree (completed or not)
-    public void SetDialogueProgress(string treeID, bool isCompleted)
-    {
-        dialogueTreeProgress[treeID] = isCompleted;
-    }
-
-    // progress of a dialogue tree (true = completed, false = not completed)
-    public bool GetDialogueProgress(string treeID)
-    {
-        if (dialogueTreeProgress.ContainsKey(treeID))
-            return dialogueTreeProgress[treeID];
-
-        return false;
-    }
-
-    public List<string> GetAllDialogueIDs()
-    {
-        return new List<string>(dialogueTreeProgress.Keys);
-    }
-
-    public void ClearDialogueProgress()
-    {
-        dialogueTreeProgress.Clear(); // Clears all dialogue progress
-    }
-
-    private void Update()
-    {
-        foreach (var entry in dialogueTreeProgress)
-        {
-            Debug.Log($"Key: {entry.Key}, Value: {entry.Value}");
-        }
-        if (SettingsManager.Instance != null && SettingsManager.Instance.isMenuOpen)
-        {
-            return; // Prevent dialogue from advancing while the settings menu is open
-        }
-
-        if (!canStartDialogue)
-        {
-            cooldownTimer -= Time.deltaTime;
-
-            if (cooldownTimer <= 0f)
-            {
-                canStartDialogue = true;  // Allow dialogue to start again
-            }
-        }
-
-        if (isFullTextShown && indicatorCoroutine == null && !isAutomaticDialogueActive)
-        {
-            indicatorCoroutine = StartCoroutine(FadeInAndOutIndicator());
-        }
-        else if (!isFullTextShown && indicatorCoroutine != null)
-        {
-            StopCoroutine(indicatorCoroutine);
-            indicatorCoroutine = null; // Clear reference
-            nextDialogueIndicatorCanvasGroup.alpha = 0f;
-        }
-
-        if (optionsAreVisible)
-        {
-            HandleOptionSelection();
-            if (!isOptionKeyPressed)
-            {
-                UpdateSelectOptionIndicatorPosition();
-                UpdateScrollIndicatorPosition();
-            }
-        }
-
-        if (isDialogueActive)
-        {
-            SetInventoryActive(false);
-        }
-
-        // Only process manual dialogue advancement if not in automatic dialogue mode
-        if (!isAutomaticDialogueActive && !optionsAreVisible)
-        {
-            if (advanceDialogue.triggered && isDialogueActive)
-            {
-                if (isTextScrolling)
-                {
-                    StopCoroutine(scrollingCoroutine);
-                    dialogueTextUI.text = $"<color={npcNameColorHex}>{currentDialogueTree.dialogueNodes[currentIndex - 1].npcName}:</color> <color={dialogueTextColorHex}>{currentDialogueTree.dialogueNodes[currentIndex - 1].dialogueText}</color>";
-                    isTextScrolling = false;
-                    isFullTextShown = true;
-
-                    if (currentSound.isValid())
-                    {
-                        currentSound.stop(FMOD.Studio.STOP_MODE.ALLOWFADEOUT);
-                        currentSound.release();
-                    }
-
-                    ShowOptions(currentDialogueTree.dialogueNodes[currentIndex - 1]);
-                }
-                else if (isFullTextShown)
-                {
-                    ShowNextDialogue();
-                }
-            }
-        }
-
-        if (SettingsManager.Instance != null)
-        {
-            scrollSpeed = SettingsManager.Instance.GetScrollSpeed();
-        }
-    }
-
-    private void UpdateIndicator(GameObject indicatorObject, string actionName)
-    {
-        if (KeyBindingManager.Instance == null || indicatorObject == null || inputActions == null) return;
-
-        // Get input action
-        InputAction action = inputActions.FindAction(actionName);
-        if (action == null) return;
-
-        // Get the first binding (keyboard) or second binding (controller)
-        int bindingIndex = KeyBindingManager.Instance.IsUsingController() ? 1 : 0;
-        if (action.bindings.Count <= bindingIndex) return;
-
-        InputBinding binding = action.bindings[bindingIndex];
-
-        // Get the display name for the key/button bound
-        string boundKeyOrButton = KeyBindingManager.Instance.GetSanitisedKeyName(binding.effectivePath);
-        if (string.IsNullOrEmpty(boundKeyOrButton))
-        {
-            Debug.LogWarning($"No key binding found for action: {actionName}");
-            return;
-        }
-
-        KeyBinding keyBinding = KeyBindingManager.Instance.GetKeybinding(actionName);
-        if (keyBinding == null) return;
-
-        Image indicatorImage = indicatorObject.GetComponent<Image>();
-        if (indicatorImage == null) return;
-
-        indicatorImage.sprite = KeyBindingManager.Instance.IsUsingController() ? keyBinding.controllerSprite : keyBinding.keySprite;
-
-        Animator animator = indicatorObject.GetComponent<Animator>();
-        if (animator == null)
-        {
-            animator = indicatorObject.AddComponent<Animator>();
-        }
-
-        animator.enabled = true;
-
-        // Load the correct animator based on the key/button
-        string folderPath = KeyBindingManager.Instance.IsUsingController() ? "UI/Controller/" : "UI/Keyboard/";
-        string animatorName = KeyBindingManager.Instance.GetSanitisedKeyName(boundKeyOrButton);
-        RuntimeAnimatorController assignedAnimator = Resources.Load<RuntimeAnimatorController>(folderPath + animatorName);
-
-        if (assignedAnimator != null)
-        {
-            animator.runtimeAnimatorController = assignedAnimator;
-            Debug.Log($"Assigned animator '{animatorName}' to {indicatorObject.name}");
-        }
-        else
-        {
-            Debug.LogError($"Animator '{animatorName}' not found in {folderPath}");
-        }
-    }
-
-    private void UpdateAdvanceDialogueIndicatorSprite()
-    {
-        UpdateIndicator(nextDialogueIndicatorImage.gameObject, advanceDialogueName);
-    }
-
-    private void UpdateScrollIndicatorSprite()
-    {
-        UpdateIndicator(instantiatedScrollIndicator, scrollName);
-    }
-
-    private void UpdateSelectOptionIndicatorSprite()
-    {
-        UpdateIndicator(instantiatedSelectOptionIndicator, selectOptionName);
-    }
-
-    private void HandleOptionSelection()
-    {
-        if (instantiatedButtons.Count == 0) return;
-
-        int previousIndex = selectedOptionIndex; // Store previous index for debugging
-
-        // --- Read Axis-Based Scroll Input ---
-        float scrollValue = scroll.ReadValue<float>(); // Use float for single-axis input
-
-        if (Mathf.Abs(scrollValue) > 0.1f) // Deadzone threshold
-        {
-            if (scrollValue > 0)
-            {
-                if (selectedOptionIndex > 0)
-                {
-                    selectedOptionIndex--;
-                    Debug.Log($"Scroll Up! New Index: {selectedOptionIndex}");
-                    UpdateHighlightedOption();
-                }
-            }
-            else if (scrollValue < 0)
-            {
-                if (selectedOptionIndex < instantiatedButtons.Count - 1)
-                {
-                    selectedOptionIndex++;
-                    Debug.Log($"Scroll Down! New Index: {selectedOptionIndex}");
-                    UpdateHighlightedOption();
-                }
-            }
-        }
-
-        // --- FIXED BUTTON PRESS DETECTION ---
-        if (selectOption.WasPressedThisFrame())
-        {
-            isOptionKeyPressed = true;
-            TMP_Text buttonText = instantiatedButtons[selectedOptionIndex].GetComponentInChildren<TMP_Text>();
-            buttonText.color = pressedColor;
-
-            InstantiateSelectOptionIndicator();
-        }
-
-        if (isOptionKeyPressed && selectOption.WasReleasedThisFrame())
-        {
-            if (selectedOptionIndex >= 0 && selectedOptionIndex < instantiatedButtons.Count)
-            {
-                instantiatedButtons[selectedOptionIndex].GetComponent<Button>().onClick.Invoke();
-            }
-
-            isOptionKeyPressed = false;
-
-            DestroyAllIndicatorChildren();
-
-            UpdateHighlightedOption();
-        }
-    }
-
-    private void UpdateHighlightedOption()
-    {
-        // If no options are available, return early
-        if (instantiatedButtons.Count == 0) return;
-
-        for (int i = 0; i < instantiatedButtons.Count; i++)
-        {
-            TMP_Text buttonText = instantiatedButtons[i].GetComponentInChildren<TMP_Text>();
-            RectTransform buttonRectTransform = instantiatedButtons[i].GetComponent<RectTransform>();
-
-            if (i == selectedOptionIndex)
-            {
-                if (!isOptionKeyPressed)  // Only apply hover colour if the key is not pressed
-                {
-                    buttonText.color = hoverColor;
-
-                    // Scale the button when hovered
-                    buttonRectTransform.localScale = Vector3.one * hoverScaleMultiplier;
-
-                    // Instantiate the select option indicator when the option is hovered
-                    if (instantiatedSelectOptionIndicator == null)  // Only instantiate if not already done
-                    {
-                        InstantiateSelectOptionIndicator();
-                    }
-                    else
-                    {
-                        // Update the indicator's position if it already exists
-                        UpdateSelectOptionIndicatorPosition();
-                    }
-                }
-                else  // If the key is pressed, use pressed colour
-                {
-                    buttonText.color = pressedColor;
-                    buttonRectTransform.localScale = Vector3.one * hoverScaleMultiplier; // Maintain scale when pressed
-                }
-            }
-            else
-            {
-                buttonText.color = originalColor;
-
-                // Reset scale for buttons that are not highlighted
-                buttonRectTransform.localScale = Vector3.one;
-            }
-        }
-    }
-
-    private void InstantiateSelectOptionIndicator()
-    {
-        // Destroy the previous indicator if it exists
-        if (instantiatedSelectOptionIndicator != null)
-        {
-            Destroy(instantiatedSelectOptionIndicator);
-        }
-
-        RectTransform buttonRectTransform = instantiatedButtons[selectedOptionIndex].GetComponent<RectTransform>();
-
-        Vector3 indicatorPosition = new Vector3(
-            buttonRectTransform.localPosition.x + optionIndicatorOffset,
-            buttonRectTransform.localPosition.y,
-            buttonRectTransform.localPosition.z
-        );
-
-        instantiatedSelectOptionIndicator = Instantiate(selectOptionIndicatorPrefab, indicatorPosition, Quaternion.identity);
-
-        instantiatedSelectOptionIndicator.transform.SetParent(optionIndicatorParent, true);
-
-        // Set the correct sprite based on input device
-        UpdateSelectOptionIndicatorSprite();
-    }
-
-    private void UpdateSelectOptionIndicatorPosition()
-    {
-        // Is it within valid range?
-        if (selectedOptionIndex < 0 || selectedOptionIndex >= instantiatedButtons.Count)
-        {
-            // Debug.LogError($"Selected option index {selectedOptionIndex} is out of range. Valid range is 0 to {instantiatedButtons.Count - 1}.");
-            return;
-        }
-
-        // Get the position
-        RectTransform buttonRectTransform = instantiatedButtons[selectedOptionIndex].GetComponent<RectTransform>();
-
-        // Calculate the new position
-        Vector3 newPosition = new Vector3(buttonRectTransform.localPosition.x + optionIndicatorOffset, buttonRectTransform.localPosition.y, buttonRectTransform.localPosition.z);
-
-        // Update the position of the existing indicator
-        instantiatedSelectOptionIndicator.transform.localPosition = newPosition;
-    }
-
-    public void OnButtonHover(int index)
-    {
-        selectedOptionIndex = index;
-        UpdateHighlightedOption();
-    }
-
-    public void OnButtonPressed()
-    {
-        if (selectedOptionIndex >= 0 && selectedOptionIndex < instantiatedButtons.Count)
-        {
-            TMP_Text buttonText = instantiatedButtons[selectedOptionIndex].GetComponentInChildren<TMP_Text>();
-            buttonText.color = pressedColor;
-        }
-    }
-
-    private void DestroyAllIndicatorChildren()
-    {
-        // Destroy children of option indicators
-        foreach (Transform child in optionIndicatorParent)
-        {
-            Destroy(child.gameObject);
-        }
-        foreach (Transform child in switchOptionsIndicatorParent)
-        {
-            Destroy(child.gameObject);
-        }
-    }
-
-    public void StartDialogue(DialogueTree dialogueTree)
-    {
-        if (SettingsManager.Instance != null && SettingsManager.Instance.isMenuOpen)
-        {
-            return; // Prevent dialogue from advancing while the settings menu is open
-        }
-
-        if (GetDialogueProgress(dialogueTree.treeID))
-        {
-            Debug.Log("Dialogue with treeID " + dialogueTree.treeID + " has already been completed.");
-            return; // Exit without showing the dialogue
-        }
-
-        SetDialogueProgress(dialogueTree.treeID, true);
-
-        PlayerStats.Instance.FadeOut();
-
-        GameObject playerObject = GameObject.FindGameObjectWithTag("Player");
-
-        if (playerObject != null)
-        {
-            inventoryManager = playerObject.GetComponent<InventoryManager>();
-            if (inventoryManager != null)
-            {
-                inventoryManager.enabled = false;
-                Debug.Log("InventoryManager disabled.");
-            }
-            Transform inventoryCanvasTransform = playerObject.transform.Find("Inventory Canvas");
-            if (inventoryCanvasTransform != null)
-            {
-                inventoryCanvas = inventoryCanvasTransform.GetComponent<Canvas>();
-                if (inventoryCanvas != null)
-                {
-                    inventoryCanvas.gameObject.SetActive(false);
-                    Debug.Log("Inventory Canvas disabled.");
-                }
-            }
-        }
-
-        GameObject leftHand = GameObject.Find("Left Hand");
-        if (leftHand != null)
-        {
-            playerHands[0] = leftHand;
-        }
-
-        GameObject rightHand = GameObject.Find("Right Hand");
-        if (rightHand != null)
-        {
-            playerHands[1] = rightHand;
-        }
-
-        if (playerHands != null)
-        {
-            foreach (GameObject hand in playerHands)
-            {
-                hand.SetActive(false);
-            }
-        }
-
-        if (playerObject != null)
-        {
-            playerMovement = playerObject.GetComponent<PlayerMovement>();
-
-            if (playerMovement != null)
-            {
-                Debug.Log("Disabling movement");
-                playerMovement.SetMovementState(false);
-            }
-            else
-            {
-                Debug.LogWarning("PlayerMovement component not found on Player.");
-            }
-        }
-
-        if (dialoguePanel != null)
-        {
-            dialoguePanel.SetActive(true);
-        }
-        Cursor.visible = false;
-        Cursor.lockState = CursorLockMode.Locked;
-        isDialogueActive = true;
-        nextDialogueIndicatorCanvasGroup.alpha = 0f;
-        currentDialogueTree = dialogueTree;
-        currentIndex = 0;
-        dialogueCanvas.enabled = true;
-        ShowNextDialogue();
-    }
-
-    public void ShowNextDialogue()
-    {
-        if (SettingsManager.Instance != null && SettingsManager.Instance.isMenuOpen)
-        {
-            return; // Prevent dialogue from advancing while the settings menu is open
-        }
-
-        StopCoroutine(FadeInAndOutIndicator());
-        nextDialogueIndicatorCanvasGroup.alpha = 0f;
-        ClearOptions();
-
-        // Trigger events from the previous node before moving to the next
-        if (currentIndex > 0 && currentIndex <= currentDialogueTree.dialogueNodes.Count)
-        {
-            DialogueNode previousNode = currentDialogueTree.dialogueNodes[currentIndex - 1];
-            foreach (var eventId in previousNode.eventIds)
-            {
-                if (!string.IsNullOrEmpty(eventId))
-                {
-                    DialogueEventManager.Instance?.TriggerDialogueEvent(eventId);
-                }
-            }
-        }
-
-        if (currentDialogueTree != null && currentIndex < currentDialogueTree.dialogueNodes.Count)
-        {
-            isFullTextShown = false;
-            DisplayDialogue(currentDialogueTree.dialogueNodes[currentIndex]);
-            currentIndex++;
-        }
-        else if (returningToOriginal && originalDialogueTree != null && originalIndex < originalDialogueTree.dialogueNodes.Count)
-        {
-            // Return to the original dialogue tree if there's more dialogue
-            currentDialogueTree = originalDialogueTree;
-            currentIndex = originalIndex;
-            returningToOriginal = false;
-
-            ShowNextDialogue(); // Continue where it left off
-        }
-        else
-        {
-            // No more dialogue, end conversation
-            StartCooldown();
-            isDialogueActive = false;
-            isAutomaticDialogueActive = false;
-            nextDialogueIndicatorCanvasGroup.alpha = 0f;
-            nextDialogueIndicatorImage.gameObject.SetActive(false);
-            dialogueCanvas.enabled = false;
-            PlayerStats.Instance.FadeIn();
-            // Stop the previous coroutine if it's running
-            if (currentLookAtNpcCoroutine != null)
-            {
-                StopCoroutine(currentLookAtNpcCoroutine);
-            }
-            if (playerMovement != null)
-            {
-                playerMovement.SetMovementState(true);
-            }
-            GameObject playerObject = GameObject.FindGameObjectWithTag("Player");
-            if (playerObject != null)
-            {
-                if (inventoryManager != null)
-                {
-                    inventoryManager.enabled = true;
-                }
-                Transform inventoryCanvasTransform = playerObject.transform.Find("Inventory Canvas");
-                if (inventoryCanvasTransform != null)
-                {
-                    inventoryCanvas = inventoryCanvasTransform.GetComponent<Canvas>();
-                    if (inventoryCanvas != null)
-                    {
-                        inventoryCanvas.gameObject.SetActive(true);
-                    }
-                }
-            }
-            if (playerHands != null)
-            {
-                foreach (GameObject hand in playerHands)
-                {
-                    hand.SetActive(true);
-                }
-            }
-            if (dialoguePanel != null)
-            {
-                dialoguePanel.SetActive(false);
-            }
-        }
-    }
-
-    private void StartCooldown()
-    {
-        cooldownTimer = cooldownTime;
-        canStartDialogue = false;
-    }
-
-    private void DisplayDialogue(DialogueNode node)
-    {
-        if (scrollingCoroutine != null)
-        {
-            StopCoroutine(scrollingCoroutine);
-        }
-
-        // THIS IS OLD COROUTINE, KEEPING IN CASE: scrollingCoroutine = StartCoroutine(ScrollText(node.dialogueText));
-
-        scrollingCoroutine = StartCoroutine(ScrollText(node));
-
-        // Apply the NPC name colour
-        if (ColorUtility.TryParseHtmlString(npcNameColorHex, out Color npcColor))
-        {
-            dialogueTextUI.color = npcColor;
-        }
-
-        // Apply the dialogue text colour
-        if (ColorUtility.TryParseHtmlString(dialogueTextColorHex, out Color textColor))
-        {
-            dialogueTextUI.color = textColor;
-        }
-
-        /*if (npcNameUI != null)
-        {
-            npcNameUI.text = node.npcName;
-        }*/
-
-        // Stop fmod event and if useDialogueAudio is false for the current node, play the fmodSoundEvent variable instead
-        if (currentDialogueEvent.isValid())
-        {
-            currentDialogueEvent.stop(FMOD.Studio.STOP_MODE.ALLOWFADEOUT);
-            currentDialogueEvent.release();
-        }
-
-        if (!node.useDialogueAudio)
-        {
-            if (!node.fmodSoundEvent.IsNull)
-            {
-                currentDialogueEvent = FMODUnity.RuntimeManager.CreateInstance(node.fmodSoundEvent);
-                currentDialogueEvent.start();
-            }
-        }
-
-        /*if (!node.fmodAudioEvent.IsNull)
-        {
-            currentDialogueEvent = RuntimeManager.CreateInstance(node.fmodAudioEvent);
-            currentDialogueEvent.start();
-        }*/
-
-        // Trigger the camera look at the NPC if npcTag is provided
-        TriggerCameraLookAtNpc(node);
-
-        /*foreach (var eventId in node.eventIds)
-        {
-            if (!string.IsNullOrEmpty(eventId))
-            {
-                DialogueEventManager.Instance?.TriggerDialogueEvent(eventId);
-            }
-        }*/
-    }
-
-    private void TriggerCameraLookAtNpc(DialogueNode node)
-    {
-        if (!string.IsNullOrEmpty(node.npcTag))
-        {
-            currentNpcTag = node.npcTag; // Update the current tag
-
-            GameObject[] npcs = GameObject.FindGameObjectsWithTag(node.npcTag);
-            if (npcs.Length > 0)
-            {
-                GameObject closestNpc = null;
-                float closestDistance = Mathf.Infinity;
-
-                GameObject player = GameObject.FindGameObjectWithTag("Player");
-
-                foreach (GameObject npc in npcs)
-                {
-                    if (npc != null && player != null)
-                    {
-                        Vector3 npcCenter = npc.transform.position;
-                        float distance = Vector3.Distance(player.transform.position, npcCenter);
-
-                        if (distance < closestDistance)
-                        {
-                            closestDistance = distance;
-                            closestNpc = npc;
-                        }
-                    }
-                }
-
-                if (closestNpc != null)
-                {
-                    if (currentLookAtNpcCoroutine != null)
-                        StopCoroutine(currentLookAtNpcCoroutine);
-
-                    currentLookAtNpcCoroutine = StartCoroutine(SmoothLookAtNpc(closestNpc, currentNpcTag));
-                }
-            }
-        }
-        else
-        {
-            // Stop if NPC tag is null/empty
-            currentNpcTag = null;
-
-            if (currentLookAtNpcCoroutine != null)
-            {
-                StopCoroutine(currentLookAtNpcCoroutine);
-                currentLookAtNpcCoroutine = null;
-            }
-        }
-    }
-
-    private IEnumerator SmoothLookAtNpc(GameObject npc, string tagAtStart)
-    {
-        GameObject player = GameObject.FindGameObjectWithTag("Player");
-        GameObject cameraObject = GameObject.FindGameObjectWithTag("PlayerCamera");
-
-        if (cameraObject != null)
-        {
-            mainCamera = cameraObject.GetComponent<Camera>();
-        }
-
-        if (npc != null && mainCamera != null && player != null)
-        {
-            CameraController cameraController = mainCamera.GetComponent<CameraController>();
-            float smoothSpeed = 2f;
-
-            while (currentNpcTag == tagAtStart && !string.IsNullOrEmpty(currentNpcTag))
-            {
-                Transform head = npc.transform.Find("Head");
-                Vector3 npcHeadPosition = head != null ? head.position : npc.transform.position + Vector3.up * 1.0f;
-
-                Vector3 targetDirection = npcHeadPosition - mainCamera.transform.position;
-                Quaternion targetRotation = Quaternion.LookRotation(targetDirection);
-
-                Quaternion currentRotation = mainCamera.transform.rotation;
-                float targetYaw = Mathf.LerpAngle(currentRotation.eulerAngles.y, targetRotation.eulerAngles.y, Time.deltaTime * smoothSpeed);
-                float targetPitch = Mathf.LerpAngle(cameraController.xRotation, targetRotation.eulerAngles.x, Time.deltaTime * smoothSpeed);
-
-                mainCamera.transform.rotation = Quaternion.Euler(targetPitch, targetYaw, 0);
-                player.transform.rotation = Quaternion.Euler(0, targetYaw, 0);
-                cameraController.xRotation = targetPitch;
-
-                yield return null;
-            }
-        }
-    }
-
-    private IEnumerator ScrollText(DialogueNode node)
-    {
-        isTextScrolling = true;
-        dialogueTextUI.text = ""; // Clear the text field
-
-        string fullTextWithRichText = $"<color={npcNameColorHex}>{node.npcName}:</color> {node.dialogueText}";
-        string rawFullText = $"{node.npcName}: {node.dialogueText}";
-
-        dialogueTextUI.text = fullTextWithRichText;
-        dialogueTextUI.ForceMeshUpdate();
-
-        // Center single-line text if applicable
-        if (dialogueTextUI.textInfo.lineCount == 1)
-        {
-            TMP_TextInfo textInfo = dialogueTextUI.textInfo;
-            int totalChars = rawFullText.Length + 2;
-            if (totalChars > 0)
-            {
-                int middleIndex = Mathf.Clamp(totalChars / 2, 0, textInfo.characterCount - 1);
-                float middleCharX = textInfo.characterInfo[middleIndex].origin;
-                RectTransform rt = dialogueTextUI.GetComponent<RectTransform>();
-                rt.localPosition = new Vector3(-middleCharX, rt.localPosition.y, rt.localPosition.z);
-            }
-        }
-        else
-        {
-            RectTransform rt = dialogueTextUI.GetComponent<RectTransform>();
-            rt.localPosition = new Vector3(0, rt.localPosition.y, rt.localPosition.z);
-        }
-
-        DialogueAudio audioSettings = node.dialogueAudio;
-        int validCharCount = 0;
-        int npcHash = node.npcName.GetHashCode(); // Get NPC-specific hash for consistent pitch
-        bool hasPlayedFirstSound = false;
-
-        for (int i = 0; i < node.dialogueText.Length; i++)
-        {
-            dialogueTextUI.text = $"<color={npcNameColorHex}>{node.npcName}:</color> {node.dialogueText.Substring(0, i + 1)}";
-            char currentChar = node.dialogueText[i];
-
-            // Check if the character is a letter
-            if (char.IsLetter(currentChar))
-            {
-                validCharCount++;
-
-                // Play the sound on the first letter or according to the frequency after that
-                if (audioSettings != null && node.useDialogueAudio && (!hasPlayedFirstSound || validCharCount % audioSettings.frequency == 0))
-                {
-                    hasPlayedFirstSound = true;
-
-                    // Stop previous sound if any
-                    if (currentSound.isValid())
-                    {
-                        currentSound.stop(FMOD.Studio.STOP_MODE.ALLOWFADEOUT);
-                        currentSound.release();
-                    }
-
-                    // Map letter to index: 'a' -> 0, 'b' -> 1, ..., 'z' -> 25
-                    int letterIndex = char.ToLower(currentChar) - 'a';
-                    letterIndex = Mathf.Clamp(letterIndex, 0, audioSettings.fmodSoundEvents.Length - 1);
-                    EventReference soundEventReference = audioSettings.fmodSoundEvents[letterIndex];
-
-                    // Create a new FMOD EventInstance
-                    currentSound = FMODUnity.RuntimeManager.CreateInstance(soundEventReference);
-
-                    // Use NPC hash for consistent pitch
-                    float pitch = Mathf.Lerp(audioSettings.minPitch, audioSettings.maxPitch, Mathf.Abs(npcHash % 100) / 100f);
-
-                    // Set the pitch and start the sound
-                    currentSound.setPitch(pitch);
-
-                    // Try to find the NPC GameObject
-                    GameObject targetObject = null;
-
-                    if (!string.IsNullOrEmpty(node.npcName))
-                    {
-                        targetObject = GameObject.Find(node.npcName);
-                    }
-
-                    // Fallback to player if NPC is not found or name is null
-                    if (targetObject == null)
-                    {
-                        targetObject = GameObject.FindWithTag("PlayerCamera");
-                    }
-
-                    if (targetObject != null)
-                    {
-                        currentSound.set3DAttributes(FMODUnity.RuntimeUtils.To3DAttributes(targetObject.transform));
-                    }
-
-                    currentSound.start();
-                }
-            }
-
-            yield return new WaitForSeconds(scrollSpeed);
-        }
-
-        // Display the full formatted text
-        dialogueTextUI.text = fullTextWithRichText;
-
-        isTextScrolling = false;
-        isFullTextShown = true;
-
-        ShowOptions(node);
-    }
-
-
-    private IEnumerator FadeInAndOutIndicator()
-    {
-        nextDialogueIndicatorCanvasGroup.alpha = 1f;
-        nextDialogueIndicatorImage.gameObject.SetActive(true);
-
-        UpdateAdvanceDialogueIndicatorSprite();
-
-        while (true) // Infinite loop until coroutine is stopped
-        {
-            yield return FadeCanvasGroup(nextDialogueIndicatorCanvasGroup, 1f, 0f, 1f); // Fade out
-            yield return FadeCanvasGroup(nextDialogueIndicatorCanvasGroup, 0f, 1f, 1f); // Fade in
-        }
-    }
-
-    private IEnumerator FadeCanvasGroup(CanvasGroup canvasGroup, float fromAlpha, float toAlpha, float duration)
-    {
-        float timeElapsed = 0f;
-        while (timeElapsed < duration)
-        {
-            canvasGroup.alpha = Mathf.Lerp(fromAlpha, toAlpha, timeElapsed / duration);
-            timeElapsed += Time.deltaTime;
-            yield return null;
-        }
-        canvasGroup.alpha = toAlpha;
-    }
-
-    private void ShowOptions(DialogueNode node)
-    {
-        if (node.options.Count > 0)
-        {
-            optionsAreVisible = true;
-            foreach (var option in node.options)
-            {
-                GameObject buttonObj = Instantiate(buttonPrefab, buttonParent);
-                TMP_Text buttonText = buttonObj.GetComponentInChildren<TMP_Text>();
-                buttonText.text = option.optionText;
-
-                buttonObj.GetComponent<Button>().onClick.AddListener(() =>
-                {
-                    optionsAreVisible = false;
-
-                    if (option.nextDialogueTree != null)
-                    {
-                        // Store the original tree and index before switching
-                        originalDialogueTree = currentDialogueTree;
-                        originalIndex = currentIndex;
-                        returningToOriginal = true;
-
-                        StartDialogue(option.nextDialogueTree);
-                    }
-                    else
-                    {
-                        ShowNextDialogue();
-                    }
-                });
-
-                instantiatedButtons.Add(buttonObj);
-            }
-
-            GameObject indicator = Instantiate(scrollIndicatorPrefab, Vector3.zero, Quaternion.identity);
-
-            indicator.transform.SetParent(switchOptionsIndicatorParent, false);
-
-            indicator.transform.localPosition = Vector3.zero;
-
-            instantiatedScrollIndicator = indicator;
-
-            UpdateScrollIndicatorSprite();
-
-            // **Ensure the first option is highlighted**
-            selectedOptionIndex = 0;
-            UpdateHighlightedOption();
-            UpdateSelectOptionIndicatorPosition();
-            UpdateScrollIndicatorPosition();
-
-            /*Cursor.visible = true;
-            Cursor.lockState = CursorLockMode.None;*/
-        }
-    }
-
-    private void UpdateScrollIndicatorPosition()
-    {
-        // Check if the selectedOptionIndex is within the valid range
-        if (selectedOptionIndex < 0 || selectedOptionIndex >= instantiatedButtons.Count)
-        {
-            return; // Exit the method if the index is invalid
-        }
-
-        // Get the position of the currently highlighted button
-        RectTransform buttonRectTransform = instantiatedButtons[selectedOptionIndex].GetComponent<RectTransform>();
-
-        // Calculate the new position
-        Vector3 newPosition = new Vector3(buttonRectTransform.localPosition.x + scrollIndicatorOffset, buttonRectTransform.localPosition.y, buttonRectTransform.localPosition.z);
-
-        // Update the position of the existing indicator
-        instantiatedScrollIndicator.transform.localPosition = newPosition;
-    }
-
-    private void ClearOptions()
-    {
-        foreach (var button in instantiatedButtons)
-        {
-            Destroy(button);
-        }
-        instantiatedButtons.Clear();
-
-        /*Cursor.visible = false;
-        Cursor.lockState = CursorLockMode.Locked;*/
-
-        optionsAreVisible = false;
-    }
-
-    //======AutoDialogueFunctions=======//
-
-    //allow external option selection
-    public void SelectOption(int optionIndex)
-    {
-        if (optionsAreVisible && optionIndex >= 0 && optionIndex < instantiatedButtons.Count)
-        {
-            selectedOptionIndex = optionIndex;
-            UpdateHighlightedOption();
-            instantiatedButtons[selectedOptionIndex].GetComponent<Button>().onClick.Invoke();
-        }
-    }
-
-    public void SetAutomaticDialogueState(bool isAutomatic)
-    {
-        isAutomaticDialogueActive = isAutomatic;
-    }
-
-    // NPC DIALOGUE
-
-    public void StartNPCDialogue(DialogueTree dialogueTree, Transform npcTransform)
-    {
-        if (activeNPCBubble != null)
-            Destroy(activeNPCBubble);
-
-        if (dialogueTree == null || dialogueTree.dialogueNodes == null || dialogueTree.dialogueNodes.Count == 0)
-        {
-            Debug.LogWarning("Dialogue tree is empty or null.");
-            return;
-        }
-
-        if (GetDialogueProgress(dialogueTree.treeID))
-        {
-            Debug.Log("Dialogue with treeID " + dialogueTree.treeID + " has already been completed.");
-            return;
-        }
-
-        SetDialogueProgress(dialogueTree.treeID, true);
-
-        // Start with the first dialogue node and NPC
-        DialogueNode firstNode = dialogueTree.dialogueNodes[0];
-        GameObject npc = GameObject.Find(firstNode.npcName); // Find NPC by name
-        if (npc == null)
-        {
-            Debug.LogWarning("NPC not found: " + firstNode.npcName);
-            return;
-        }
-
-        Collider npcCollider = npc.GetComponent<Collider>();
-        if (npcCollider == null)
-        {
-            Debug.LogWarning("NPC collider not found.");
-            return;
-        }
-
-        Vector3 bubblePosition = npcCollider.bounds.center + Vector3.up * 1.3f; // Adjust bubble height
-
-        activeNPCBubble = Instantiate(npcDialogueTextPrefab, bubblePosition, Quaternion.identity);
-        activeNPCBubble.transform.SetParent(npcTransform);
-
-        TMP_Text bubbleText = activeNPCBubble.GetComponentInChildren<TMP_Text>();
-
-        StartCoroutine(PlayNPCDialogueSequence(dialogueTree, bubbleText));
-    }
-
-    private IEnumerator PlayNPCDialogueSequence(DialogueTree tree, TMP_Text textField)
-    {
-        FMOD.Studio.EventInstance currentSound = default;
-
-        // Process each dialogue node
-        foreach (DialogueNode node in tree.dialogueNodes)
-        {
-            string fullText = node.dialogueText;
-            textField.text = "";
-
-            GameObject npc = GameObject.Find(node.npcName); // Update the NPC based on the current node
-            if (npc == null)
-            {
-                Debug.LogWarning("NPC not found: " + node.npcName);
-                continue; // Skip to the next node
-            }
-
-            Collider npcCollider = npc.GetComponent<Collider>();
-            if (npcCollider == null)
-            {
-                Debug.LogWarning("NPC collider not found.");
-                continue; // Skip to the next node
-            }
-
-            // Reposition the dialogue bubble above the current NPC's head
-            Vector3 bubblePosition = npcCollider.bounds.center + Vector3.up * 1.3f;
-            activeNPCBubble.transform.position = bubblePosition;
-
-            // Handle audio for dialogue
-            DialogueAudio audioSettings = node.dialogueAudio;
-            int validCharCount = 0;
-            int npcHash = node.npcName.GetHashCode();
-            bool hasPlayedFirstSound = false;
-
-            // If not using per-letter dialogue audio, play single sound
-            if (!node.useDialogueAudio)
-            {
-                if (currentSound.isValid())
-                {
-                    currentSound.stop(FMOD.Studio.STOP_MODE.ALLOWFADEOUT);
-                    currentSound.release();
-                }
-
-                if (!node.fmodSoundEvent.IsNull)
-                {
-                    currentSound = FMODUnity.RuntimeManager.CreateInstance(node.fmodSoundEvent);
-                    currentSound.start();
-                }
-            }
-
-            // Display the text one letter at a time
-            for (int i = 0; i < fullText.Length; i++)
-            {
-                textField.text = fullText.Substring(0, i + 1);
-                char currentChar = fullText[i];
-
-                if (node.useDialogueAudio && char.IsLetter(currentChar))
-                {
-                    validCharCount++;
-
-                    if (audioSettings != null && (!hasPlayedFirstSound || validCharCount % audioSettings.frequency == 0))
-                    {
-                        hasPlayedFirstSound = true;
-
-                        if (currentSound.isValid())
-                        {
-                            currentSound.stop(FMOD.Studio.STOP_MODE.ALLOWFADEOUT);
-                            currentSound.release();
-                        }
-
-                        int letterIndex = char.ToLower(currentChar) - 'a';
-                        letterIndex = Mathf.Clamp(letterIndex, 0, audioSettings.fmodSoundEvents.Length - 1);
-                        EventReference soundEventReference = audioSettings.fmodSoundEvents[letterIndex];
-
-                        currentSound = FMODUnity.RuntimeManager.CreateInstance(soundEventReference);
-                        float pitch = Mathf.Lerp(audioSettings.minPitch, audioSettings.maxPitch, Mathf.Abs(npcHash % 100) / 100f);
-                        currentSound.setPitch(pitch);
-
-                        // Try to find the NPC GameObject
-                        GameObject targetObject = null;
-
-                        if (!string.IsNullOrEmpty(node.npcName))
-                        {
-                            targetObject = GameObject.Find(node.npcName);
-                        }
-
-                        // Fallback to player if NPC is not found or name is null
-                        if (targetObject == null)
-                        {
-                            targetObject = GameObject.FindWithTag("PlayerCamera");
-                        }
-
-                        if (targetObject != null)
-                        {
-                            currentSound.set3DAttributes(FMODUnity.RuntimeUtils.To3DAttributes(targetObject.transform));
-                        }
-
-                        currentSound.start();
-                    }
-                }
-
-                yield return new WaitForSeconds(scrollSpeed);
-            }
-
-            yield return new WaitForSeconds(3f); // Wait for a moment before continuing
-        }
-
-        // Stop the audio and release the resources
-        if (currentSound.isValid())
-        {
-            currentSound.stop(FMOD.Studio.STOP_MODE.ALLOWFADEOUT);
-            currentSound.release();
-        }
-
-        Destroy(activeNPCBubble);
-    }
+	public static DialogueManager Instance;
+
+	[Header("Dialogue Settings")]
+	[SerializeField]
+	private TMP_Text dialogueTextUI;
+
+	[SerializeField]
+	private GameObject dialoguePanel;
+
+	[SerializeField]
+	private Canvas dialogueCanvas;
+
+	[SerializeField]
+	private GameObject buttonPrefab;
+
+	[SerializeField]
+	private Transform buttonParent;
+
+	[SerializeField]
+	private Image nextDialogueIndicatorImage;
+
+	[SerializeField]
+	private CanvasGroup nextDialogueIndicatorCanvasGroup;
+
+	[SerializeField]
+	private Camera mainCamera;
+
+	[SerializeField]
+	private float scrollSpeed = 0.03f;
+
+	public Dictionary<string, bool> dialogueTreeProgress = new Dictionary<string, bool>();
+
+	[Header("NPC Dialogue Settings")]
+	[SerializeField]
+	private GameObject npcDialogueTextPrefab;
+
+	private GameObject activeNPCBubble;
+
+	[Header("Colour Settings")]
+	[SerializeField]
+	private string npcNameColorHex = "#D95959";
+
+	[SerializeField]
+	private string dialogueTextColorHex = "#4DB7C0";
+
+	[Header("Option Button Settings")]
+	[SerializeField]
+	private Color originalColor = Color.white;
+
+	[SerializeField]
+	private Color hoverColor = Color.yellow;
+
+	[SerializeField]
+	private Color pressedColor = Color.red;
+
+	[SerializeField]
+	private float hoverScaleMultiplier = 1.2f;
+
+	[SerializeField]
+	private Transform optionIndicatorParent;
+
+	[SerializeField]
+	private Transform switchOptionsIndicatorParent;
+
+	[SerializeField]
+	private float optionIndicatorOffset;
+
+	[SerializeField]
+	private float scrollIndicatorOffset;
+
+	private bool isOptionKeyPressed;
+
+	[Header("Keybinds")]
+	[SerializeField]
+	private InputActionAsset inputActions;
+
+	[SerializeField]
+	private KeybindSettings keybindSettings;
+
+	[SerializeField]
+	private string advanceDialogueName = "Advance Dialogue";
+
+	[SerializeField]
+	private string selectOptionName = "Select Option";
+
+	[SerializeField]
+	private string scrollName = "Interaction Scroll";
+
+	[Header("Testing Purposes")]
+	[SerializeField]
+	private bool isTextScrolling;
+
+	[SerializeField]
+	private bool isFullTextShown;
+
+	[SerializeField]
+	private bool optionsAreVisible;
+
+	[SerializeField]
+	private bool isDialogueActive;
+
+	[Header("Inventory Setups")]
+	[SerializeField]
+	private InventoryManager inventoryManager;
+
+	[SerializeField]
+	private Canvas inventoryCanvas;
+
+	[SerializeField]
+	private GameObject[] playerHands;
+
+	[Header("Automatic Dialogue")]
+	public bool isAutomaticDialogueActive;
+
+	[Header("Cooldown Settings")]
+	[SerializeField]
+	private float cooldownTime = 1f;
+
+	private float cooldownTimer;
+
+	public bool canStartDialogue = true;
+
+	private InputAction advanceDialogue;
+
+	private InputAction selectOption;
+
+	private InputAction scroll;
+
+	private int selectedOptionIndex;
+
+	[SerializeField]
+	private GameObject scrollIndicatorPrefab;
+
+	[SerializeField]
+	private GameObject selectOptionIndicatorPrefab;
+
+	private GameObject instantiatedScrollIndicator;
+
+	private GameObject instantiatedSelectOptionIndicator;
+
+	private Coroutine currentLookAtNpcCoroutine;
+
+	private Coroutine scrollingCoroutine;
+
+	private Coroutine indicatorCoroutine;
+
+	private string currentNpcTag;
+
+	private List<GameObject> instantiatedButtons = new List<GameObject>();
+
+	private EventInstance currentDialogueEvent;
+
+	private EventInstance currentSound;
+
+	private DialogueTree originalDialogueTree;
+
+	private int originalIndex;
+
+	private bool returningToOriginal;
+
+	private DialogueTree currentDialogueTree;
+
+	private int currentIndex;
+
+	private PlayerMovement playerMovement;
+
+	public bool IsAutomaticDialogueActive => isAutomaticDialogueActive;
+
+	public bool IsTextScrolling()
+	{
+		return isTextScrolling;
+	}
+
+	public bool IsFullTextShown()
+	{
+		return isFullTextShown;
+	}
+
+	public bool OptionsAreVisible()
+	{
+		return optionsAreVisible;
+	}
+
+	public bool IsDialogueActive()
+	{
+		return isDialogueActive;
+	}
+
+	private void Awake()
+	{
+		advanceDialogue = inputActions.FindAction(advanceDialogueName);
+		selectOption = inputActions.FindAction(selectOptionName);
+		scroll = inputActions.FindAction(scrollName);
+		if (advanceDialogue != null)
+		{
+			advanceDialogue.Enable();
+		}
+		else
+		{
+			Debug.LogError("Input action '" + advanceDialogueName + "' not found in Input Action Asset!");
+		}
+		if (selectOption != null)
+		{
+			selectOption.Enable();
+		}
+		else
+		{
+			Debug.LogError("Input action '" + selectOptionName + "' not found in Input Action Asset!");
+		}
+		if (scroll != null)
+		{
+			scroll.Enable();
+		}
+		else
+		{
+			Debug.LogError("Input action '" + scrollName + "' not found in Input Action Asset!");
+		}
+		if (Instance == null)
+		{
+			Instance = this;
+		}
+		else
+		{
+			Object.Destroy(base.gameObject);
+		}
+		if (inputActions == null)
+		{
+			inputActions = Resources.Load<InputActionAsset>("Keybinds/PlayerInputs");
+			if (inputActions == null)
+			{
+				Debug.LogError("PlayerInputs asset not found in Resources/Keybinds folder!");
+			}
+		}
+		if (dialoguePanel != null)
+		{
+			dialoguePanel.SetActive(value: false);
+		}
+	}
+
+	private void Start()
+	{
+		if (SettingsManager.Instance != null)
+		{
+			scrollSpeed = SettingsManager.Instance.GetScrollSpeed();
+		}
+	}
+
+	private void OnEnable()
+	{
+		KeyBindingManager.OnInputDeviceChanged += UpdateAllIndicatorSprites;
+		KeybindSettings.OnKeyBindingsChanged += (string _, string _) =>
+		{
+			UpdateAllIndicatorSprites();
+		};
+	}
+
+	private void OnDisable()
+	{
+		KeyBindingManager.OnInputDeviceChanged -= UpdateAllIndicatorSprites;
+		KeybindSettings.OnKeyBindingsChanged -= (string _, string _) =>
+		{
+			UpdateAllIndicatorSprites();
+		};
+	}
+
+	private void UpdateAllIndicatorSprites()
+	{
+		UpdateAdvanceDialogueIndicatorSprite();
+		UpdateScrollIndicatorSprite();
+		UpdateSelectOptionIndicatorSprite();
+	}
+
+	public void SetInventoryActive(bool isActive)
+	{
+		GameObject gameObject = GameObject.FindGameObjectWithTag("Player");
+		if (gameObject != null)
+		{
+			inventoryManager = gameObject.GetComponent<InventoryManager>();
+			if (inventoryManager != null)
+			{
+				inventoryManager.enabled = isActive;
+			}
+			Transform transform = gameObject.transform.Find("Inventory Canvas");
+			if (transform != null)
+			{
+				inventoryCanvas = transform.GetComponent<Canvas>();
+				if (inventoryCanvas != null)
+				{
+					inventoryCanvas.gameObject.SetActive(isActive);
+				}
+			}
+		}
+		GameObject gameObject2 = GameObject.Find("Left Hand");
+		if (gameObject2 != null)
+		{
+			playerHands[0] = gameObject2;
+		}
+		GameObject gameObject3 = GameObject.Find("Right Hand");
+		if (gameObject3 != null)
+		{
+			playerHands[1] = gameObject3;
+		}
+		GameObject[] array = playerHands;
+		foreach (GameObject gameObject4 in array)
+		{
+			if (gameObject4 != null)
+			{
+				gameObject4.SetActive(isActive);
+			}
+		}
+	}
+
+	public void SetDialogueProgress(string treeID, bool isCompleted)
+	{
+		dialogueTreeProgress[treeID] = isCompleted;
+	}
+
+	public bool GetDialogueProgress(string treeID)
+	{
+		if (dialogueTreeProgress.ContainsKey(treeID))
+		{
+			return dialogueTreeProgress[treeID];
+		}
+		return false;
+	}
+
+	public List<string> GetAllDialogueIDs()
+	{
+		return new List<string>(dialogueTreeProgress.Keys);
+	}
+
+	public void ClearDialogueProgress()
+	{
+		dialogueTreeProgress.Clear();
+	}
+
+	private void Update()
+	{
+		foreach (KeyValuePair<string, bool> item in dialogueTreeProgress)
+		{
+			Debug.Log($"Key: {item.Key}, Value: {item.Value}");
+		}
+		if (SettingsManager.Instance != null && SettingsManager.Instance.isMenuOpen)
+		{
+			return;
+		}
+		if (!canStartDialogue)
+		{
+			cooldownTimer -= Time.deltaTime;
+			if (cooldownTimer <= 0f)
+			{
+				canStartDialogue = true;
+			}
+		}
+		if (isFullTextShown && indicatorCoroutine == null && !isAutomaticDialogueActive)
+		{
+			indicatorCoroutine = StartCoroutine(FadeInAndOutIndicator());
+		}
+		else if (!isFullTextShown && indicatorCoroutine != null)
+		{
+			StopCoroutine(indicatorCoroutine);
+			indicatorCoroutine = null;
+			nextDialogueIndicatorCanvasGroup.alpha = 0f;
+		}
+		if (optionsAreVisible)
+		{
+			HandleOptionSelection();
+			if (!isOptionKeyPressed)
+			{
+				UpdateSelectOptionIndicatorPosition();
+				UpdateScrollIndicatorPosition();
+			}
+		}
+		if (isDialogueActive)
+		{
+			SetInventoryActive(isActive: false);
+		}
+		if (!isAutomaticDialogueActive && !optionsAreVisible && advanceDialogue.triggered && isDialogueActive)
+		{
+			if (isTextScrolling)
+			{
+				StopCoroutine(scrollingCoroutine);
+				dialogueTextUI.text = "<color=" + npcNameColorHex + ">" + currentDialogueTree.dialogueNodes[currentIndex - 1].npcName + ":</color> <color=" + dialogueTextColorHex + ">" + currentDialogueTree.dialogueNodes[currentIndex - 1].dialogueText + "</color>";
+				isTextScrolling = false;
+				isFullTextShown = true;
+				if (currentSound.isValid())
+				{
+					currentSound.stop(FMOD.Studio.STOP_MODE.ALLOWFADEOUT);
+					currentSound.release();
+				}
+				ShowOptions(currentDialogueTree.dialogueNodes[currentIndex - 1]);
+			}
+			else if (isFullTextShown)
+			{
+				ShowNextDialogue();
+			}
+		}
+		if (SettingsManager.Instance != null)
+		{
+			scrollSpeed = SettingsManager.Instance.GetScrollSpeed();
+		}
+	}
+
+	private void UpdateIndicator(GameObject indicatorObject, string actionName)
+	{
+		if (KeyBindingManager.Instance == null || indicatorObject == null || inputActions == null)
+		{
+			return;
+		}
+		InputAction inputAction = inputActions.FindAction(actionName);
+		if (inputAction == null)
+		{
+			return;
+		}
+		int num = (KeyBindingManager.Instance.IsUsingController() ? 1 : 0);
+		if (inputAction.bindings.Count <= num)
+		{
+			return;
+		}
+		InputBinding inputBinding = inputAction.bindings[num];
+		string sanitisedKeyName = KeyBindingManager.Instance.GetSanitisedKeyName(inputBinding.effectivePath);
+		if (string.IsNullOrEmpty(sanitisedKeyName))
+		{
+			Debug.LogWarning("No key binding found for action: " + actionName);
+			return;
+		}
+		KeyBinding keybinding = KeyBindingManager.Instance.GetKeybinding(actionName);
+		if (keybinding == null)
+		{
+			return;
+		}
+		Image component = indicatorObject.GetComponent<Image>();
+		if (!(component == null))
+		{
+			component.sprite = (KeyBindingManager.Instance.IsUsingController() ? keybinding.controllerSprite : keybinding.keySprite);
+			Animator animator = indicatorObject.GetComponent<Animator>();
+			if (animator == null)
+			{
+				animator = indicatorObject.AddComponent<Animator>();
+			}
+			animator.enabled = true;
+			string text = (KeyBindingManager.Instance.IsUsingController() ? "UI/Controller/" : "UI/Keyboard/");
+			string sanitisedKeyName2 = KeyBindingManager.Instance.GetSanitisedKeyName(sanitisedKeyName);
+			RuntimeAnimatorController runtimeAnimatorController = Resources.Load<RuntimeAnimatorController>(text + sanitisedKeyName2);
+			if (runtimeAnimatorController != null)
+			{
+				animator.runtimeAnimatorController = runtimeAnimatorController;
+				Debug.Log("Assigned animator '" + sanitisedKeyName2 + "' to " + indicatorObject.name);
+			}
+			else
+			{
+				Debug.LogError("Animator '" + sanitisedKeyName2 + "' not found in " + text);
+			}
+		}
+	}
+
+	private void UpdateAdvanceDialogueIndicatorSprite()
+	{
+		UpdateIndicator(nextDialogueIndicatorImage.gameObject, advanceDialogueName);
+	}
+
+	private void UpdateScrollIndicatorSprite()
+	{
+		UpdateIndicator(instantiatedScrollIndicator, scrollName);
+	}
+
+	private void UpdateSelectOptionIndicatorSprite()
+	{
+		UpdateIndicator(instantiatedSelectOptionIndicator, selectOptionName);
+	}
+
+	private void HandleOptionSelection()
+	{
+		if (instantiatedButtons.Count == 0)
+		{
+			return;
+		}
+		_ = selectedOptionIndex;
+		float num = scroll.ReadValue<float>();
+		if (Mathf.Abs(num) > 0.1f)
+		{
+			if (num > 0f)
+			{
+				if (selectedOptionIndex > 0)
+				{
+					selectedOptionIndex--;
+					Debug.Log($"Scroll Up! New Index: {selectedOptionIndex}");
+					UpdateHighlightedOption();
+				}
+			}
+			else if (num < 0f && selectedOptionIndex < instantiatedButtons.Count - 1)
+			{
+				selectedOptionIndex++;
+				Debug.Log($"Scroll Down! New Index: {selectedOptionIndex}");
+				UpdateHighlightedOption();
+			}
+		}
+		if (selectOption.WasPressedThisFrame())
+		{
+			isOptionKeyPressed = true;
+			instantiatedButtons[selectedOptionIndex].GetComponentInChildren<TMP_Text>().color = pressedColor;
+			InstantiateSelectOptionIndicator();
+		}
+		if (isOptionKeyPressed && selectOption.WasReleasedThisFrame())
+		{
+			if (selectedOptionIndex >= 0 && selectedOptionIndex < instantiatedButtons.Count)
+			{
+				instantiatedButtons[selectedOptionIndex].GetComponent<Button>().onClick.Invoke();
+			}
+			isOptionKeyPressed = false;
+			DestroyAllIndicatorChildren();
+			UpdateHighlightedOption();
+		}
+	}
+
+	private void UpdateHighlightedOption()
+	{
+		if (instantiatedButtons.Count == 0)
+		{
+			return;
+		}
+		for (int i = 0; i < instantiatedButtons.Count; i++)
+		{
+			TMP_Text componentInChildren = instantiatedButtons[i].GetComponentInChildren<TMP_Text>();
+			RectTransform component = instantiatedButtons[i].GetComponent<RectTransform>();
+			if (i == selectedOptionIndex)
+			{
+				if (!isOptionKeyPressed)
+				{
+					componentInChildren.color = hoverColor;
+					component.localScale = Vector3.one * hoverScaleMultiplier;
+					if (instantiatedSelectOptionIndicator == null)
+					{
+						InstantiateSelectOptionIndicator();
+					}
+					else
+					{
+						UpdateSelectOptionIndicatorPosition();
+					}
+				}
+				else
+				{
+					componentInChildren.color = pressedColor;
+					component.localScale = Vector3.one * hoverScaleMultiplier;
+				}
+			}
+			else
+			{
+				componentInChildren.color = originalColor;
+				component.localScale = Vector3.one;
+			}
+		}
+	}
+
+	private void InstantiateSelectOptionIndicator()
+	{
+		if (instantiatedSelectOptionIndicator != null)
+		{
+			Object.Destroy(instantiatedSelectOptionIndicator);
+		}
+		RectTransform component = instantiatedButtons[selectedOptionIndex].GetComponent<RectTransform>();
+		instantiatedSelectOptionIndicator = Object.Instantiate(position: new Vector3(component.localPosition.x + optionIndicatorOffset, component.localPosition.y, component.localPosition.z), original: selectOptionIndicatorPrefab, rotation: Quaternion.identity);
+		instantiatedSelectOptionIndicator.transform.SetParent(optionIndicatorParent, worldPositionStays: true);
+		UpdateSelectOptionIndicatorSprite();
+	}
+
+	private void UpdateSelectOptionIndicatorPosition()
+	{
+		if (selectedOptionIndex >= 0 && selectedOptionIndex < instantiatedButtons.Count)
+		{
+			RectTransform component = instantiatedButtons[selectedOptionIndex].GetComponent<RectTransform>();
+			Vector3 localPosition = new Vector3(component.localPosition.x + optionIndicatorOffset, component.localPosition.y, component.localPosition.z);
+			instantiatedSelectOptionIndicator.transform.localPosition = localPosition;
+		}
+	}
+
+	public void OnButtonHover(int index)
+	{
+		selectedOptionIndex = index;
+		UpdateHighlightedOption();
+	}
+
+	public void OnButtonPressed()
+	{
+		if (selectedOptionIndex >= 0 && selectedOptionIndex < instantiatedButtons.Count)
+		{
+			instantiatedButtons[selectedOptionIndex].GetComponentInChildren<TMP_Text>().color = pressedColor;
+		}
+	}
+
+	private void DestroyAllIndicatorChildren()
+	{
+		foreach (Transform item in optionIndicatorParent)
+		{
+			Object.Destroy(item.gameObject);
+		}
+		foreach (Transform item2 in switchOptionsIndicatorParent)
+		{
+			Object.Destroy(item2.gameObject);
+		}
+	}
+
+	public void StartDialogue(DialogueTree dialogueTree)
+	{
+		if (SettingsManager.Instance != null && SettingsManager.Instance.isMenuOpen)
+		{
+			return;
+		}
+		if (GetDialogueProgress(dialogueTree.treeID))
+		{
+			Debug.Log("Dialogue with treeID " + dialogueTree.treeID + " has already been completed.");
+			return;
+		}
+		SetDialogueProgress(dialogueTree.treeID, isCompleted: true);
+		PlayerStats.Instance.FadeOut();
+		GameObject gameObject = GameObject.FindGameObjectWithTag("Player");
+		if (gameObject != null)
+		{
+			inventoryManager = gameObject.GetComponent<InventoryManager>();
+			if (inventoryManager != null)
+			{
+				inventoryManager.enabled = false;
+				Debug.Log("InventoryManager disabled.");
+			}
+			Transform transform = gameObject.transform.Find("Inventory Canvas");
+			if (transform != null)
+			{
+				inventoryCanvas = transform.GetComponent<Canvas>();
+				if (inventoryCanvas != null)
+				{
+					inventoryCanvas.gameObject.SetActive(value: false);
+					Debug.Log("Inventory Canvas disabled.");
+				}
+			}
+		}
+		GameObject gameObject2 = GameObject.Find("Left Hand");
+		if (gameObject2 != null)
+		{
+			playerHands[0] = gameObject2;
+		}
+		GameObject gameObject3 = GameObject.Find("Right Hand");
+		if (gameObject3 != null)
+		{
+			playerHands[1] = gameObject3;
+		}
+		if (playerHands != null)
+		{
+			GameObject[] array = playerHands;
+			for (int i = 0; i < array.Length; i++)
+			{
+				array[i].SetActive(value: false);
+			}
+		}
+		if (gameObject != null)
+		{
+			playerMovement = gameObject.GetComponent<PlayerMovement>();
+			if (playerMovement != null)
+			{
+				Debug.Log("Disabling movement");
+				playerMovement.SetMovementState(state: false);
+			}
+			else
+			{
+				Debug.LogWarning("PlayerMovement component not found on Player.");
+			}
+		}
+		if (dialoguePanel != null)
+		{
+			dialoguePanel.SetActive(value: true);
+		}
+		Cursor.visible = false;
+		Cursor.lockState = CursorLockMode.Locked;
+		isDialogueActive = true;
+		nextDialogueIndicatorCanvasGroup.alpha = 0f;
+		currentDialogueTree = dialogueTree;
+		currentIndex = 0;
+		dialogueCanvas.enabled = true;
+		ShowNextDialogue();
+	}
+
+	public void ShowNextDialogue()
+	{
+		if (SettingsManager.Instance != null && SettingsManager.Instance.isMenuOpen)
+		{
+			return;
+		}
+		StopCoroutine(FadeInAndOutIndicator());
+		nextDialogueIndicatorCanvasGroup.alpha = 0f;
+		ClearOptions();
+		if (currentIndex > 0 && currentIndex <= currentDialogueTree.dialogueNodes.Count)
+		{
+			foreach (string eventId in currentDialogueTree.dialogueNodes[currentIndex - 1].eventIds)
+			{
+				if (!string.IsNullOrEmpty(eventId))
+				{
+					DialogueEventManager.Instance?.TriggerDialogueEvent(eventId);
+				}
+			}
+		}
+		if (currentDialogueTree != null && currentIndex < currentDialogueTree.dialogueNodes.Count)
+		{
+			isFullTextShown = false;
+			DisplayDialogue(currentDialogueTree.dialogueNodes[currentIndex]);
+			currentIndex++;
+			return;
+		}
+		if (returningToOriginal && originalDialogueTree != null && originalIndex < originalDialogueTree.dialogueNodes.Count)
+		{
+			currentDialogueTree = originalDialogueTree;
+			currentIndex = originalIndex;
+			returningToOriginal = false;
+			ShowNextDialogue();
+			return;
+		}
+		StartCooldown();
+		isDialogueActive = false;
+		isAutomaticDialogueActive = false;
+		nextDialogueIndicatorCanvasGroup.alpha = 0f;
+		nextDialogueIndicatorImage.gameObject.SetActive(value: false);
+		dialogueCanvas.enabled = false;
+		PlayerStats.Instance.FadeIn();
+		if (currentLookAtNpcCoroutine != null)
+		{
+			StopCoroutine(currentLookAtNpcCoroutine);
+		}
+		if (playerMovement != null)
+		{
+			playerMovement.SetMovementState(state: true);
+		}
+		GameObject gameObject = GameObject.FindGameObjectWithTag("Player");
+		if (gameObject != null)
+		{
+			if (inventoryManager != null)
+			{
+				inventoryManager.enabled = true;
+			}
+			Transform transform = gameObject.transform.Find("Inventory Canvas");
+			if (transform != null)
+			{
+				inventoryCanvas = transform.GetComponent<Canvas>();
+				if (inventoryCanvas != null)
+				{
+					inventoryCanvas.gameObject.SetActive(value: true);
+				}
+			}
+		}
+		if (playerHands != null)
+		{
+			GameObject[] array = playerHands;
+			for (int i = 0; i < array.Length; i++)
+			{
+				array[i].SetActive(value: true);
+			}
+		}
+		if (dialoguePanel != null)
+		{
+			dialoguePanel.SetActive(value: false);
+		}
+	}
+
+	private void StartCooldown()
+	{
+		cooldownTimer = cooldownTime;
+		canStartDialogue = false;
+	}
+
+	private void DisplayDialogue(DialogueNode node)
+	{
+		if (scrollingCoroutine != null)
+		{
+			StopCoroutine(scrollingCoroutine);
+		}
+		scrollingCoroutine = StartCoroutine(ScrollText(node));
+		if (ColorUtility.TryParseHtmlString(npcNameColorHex, out var color))
+		{
+			dialogueTextUI.color = color;
+		}
+		if (ColorUtility.TryParseHtmlString(dialogueTextColorHex, out var color2))
+		{
+			dialogueTextUI.color = color2;
+		}
+		if (currentDialogueEvent.isValid())
+		{
+			currentDialogueEvent.stop(FMOD.Studio.STOP_MODE.ALLOWFADEOUT);
+			currentDialogueEvent.release();
+		}
+		if (!node.useDialogueAudio && !node.fmodSoundEvent.IsNull)
+		{
+			currentDialogueEvent = RuntimeManager.CreateInstance(node.fmodSoundEvent);
+			currentDialogueEvent.start();
+		}
+		TriggerCameraLookAtNpc(node);
+	}
+
+	private void TriggerCameraLookAtNpc(DialogueNode node)
+	{
+		if (!string.IsNullOrEmpty(node.npcTag))
+		{
+			currentNpcTag = node.npcTag;
+			GameObject[] array = GameObject.FindGameObjectsWithTag(node.npcTag);
+			if (array.Length == 0)
+			{
+				return;
+			}
+			GameObject gameObject = null;
+			float num = float.PositiveInfinity;
+			GameObject gameObject2 = GameObject.FindGameObjectWithTag("Player");
+			GameObject[] array2 = array;
+			foreach (GameObject gameObject3 in array2)
+			{
+				if (gameObject3 != null && gameObject2 != null)
+				{
+					Vector3 position = gameObject3.transform.position;
+					float num2 = Vector3.Distance(gameObject2.transform.position, position);
+					if (num2 < num)
+					{
+						num = num2;
+						gameObject = gameObject3;
+					}
+				}
+			}
+			if (gameObject != null)
+			{
+				if (currentLookAtNpcCoroutine != null)
+				{
+					StopCoroutine(currentLookAtNpcCoroutine);
+				}
+				currentLookAtNpcCoroutine = StartCoroutine(SmoothLookAtNpc(gameObject, currentNpcTag));
+			}
+		}
+		else
+		{
+			currentNpcTag = null;
+			if (currentLookAtNpcCoroutine != null)
+			{
+				StopCoroutine(currentLookAtNpcCoroutine);
+				currentLookAtNpcCoroutine = null;
+			}
+		}
+	}
+
+	private IEnumerator SmoothLookAtNpc(GameObject npc, string tagAtStart)
+	{
+		GameObject player = GameObject.FindGameObjectWithTag("Player");
+		GameObject gameObject = GameObject.FindGameObjectWithTag("PlayerCamera");
+		if (gameObject != null)
+		{
+			mainCamera = gameObject.GetComponent<Camera>();
+		}
+		if (npc != null && mainCamera != null && player != null)
+		{
+			CameraController cameraController = mainCamera.GetComponent<CameraController>();
+			float smoothSpeed = 2f;
+			while (currentNpcTag == tagAtStart && !string.IsNullOrEmpty(currentNpcTag))
+			{
+				Transform transform = npc.transform.Find("Head");
+				Quaternion quaternion = Quaternion.LookRotation(((transform != null) ? transform.position : (npc.transform.position + Vector3.up * 1f)) - mainCamera.transform.position);
+				float y = Mathf.LerpAngle(mainCamera.transform.rotation.eulerAngles.y, quaternion.eulerAngles.y, Time.deltaTime * smoothSpeed);
+				float num = Mathf.LerpAngle(cameraController.xRotation, quaternion.eulerAngles.x, Time.deltaTime * smoothSpeed);
+				mainCamera.transform.rotation = Quaternion.Euler(num, y, 0f);
+				player.transform.rotation = Quaternion.Euler(0f, y, 0f);
+				cameraController.xRotation = num;
+				yield return null;
+			}
+		}
+	}
+
+	private IEnumerator ScrollText(DialogueNode node)
+	{
+		isTextScrolling = true;
+		dialogueTextUI.text = "";
+		string fullTextWithRichText = "<color=" + npcNameColorHex + ">" + node.npcName + ":</color> " + node.dialogueText;
+		string text = node.npcName + ": " + node.dialogueText;
+		dialogueTextUI.text = fullTextWithRichText;
+		dialogueTextUI.ForceMeshUpdate();
+		if (dialogueTextUI.textInfo.lineCount == 1)
+		{
+			TMP_TextInfo textInfo = dialogueTextUI.textInfo;
+			int num = text.Length + 2;
+			if (num > 0)
+			{
+				int num2 = Mathf.Clamp(num / 2, 0, textInfo.characterCount - 1);
+				float origin = textInfo.characterInfo[num2].origin;
+				RectTransform component = dialogueTextUI.GetComponent<RectTransform>();
+				component.localPosition = new Vector3(0f - origin, component.localPosition.y, component.localPosition.z);
+			}
+		}
+		else
+		{
+			RectTransform component2 = dialogueTextUI.GetComponent<RectTransform>();
+			component2.localPosition = new Vector3(0f, component2.localPosition.y, component2.localPosition.z);
+		}
+		DialogueAudio audioSettings = node.dialogueAudio;
+		int validCharCount = 0;
+		int npcHash = node.npcName.GetHashCode();
+		bool hasPlayedFirstSound = false;
+		for (int i = 0; i < node.dialogueText.Length; i++)
+		{
+			dialogueTextUI.text = "<color=" + npcNameColorHex + ">" + node.npcName + ":</color> " + node.dialogueText.Substring(0, i + 1);
+			char c = node.dialogueText[i];
+			if (char.IsLetter(c))
+			{
+				validCharCount++;
+				if (audioSettings != null && node.useDialogueAudio && (!hasPlayedFirstSound || validCharCount % audioSettings.frequency == 0))
+				{
+					hasPlayedFirstSound = true;
+					if (currentSound.isValid())
+					{
+						currentSound.stop(FMOD.Studio.STOP_MODE.ALLOWFADEOUT);
+						currentSound.release();
+					}
+					int value = char.ToLower(c) - 97;
+					value = Mathf.Clamp(value, 0, audioSettings.fmodSoundEvents.Length - 1);
+					EventReference eventReference = audioSettings.fmodSoundEvents[value];
+					currentSound = RuntimeManager.CreateInstance(eventReference);
+					float pitch = Mathf.Lerp(audioSettings.minPitch, audioSettings.maxPitch, (float)Mathf.Abs(npcHash % 100) / 100f);
+					currentSound.setPitch(pitch);
+					GameObject gameObject = null;
+					if (!string.IsNullOrEmpty(node.npcName))
+					{
+						gameObject = GameObject.Find(node.npcName);
+					}
+					if (gameObject == null)
+					{
+						gameObject = GameObject.FindWithTag("PlayerCamera");
+					}
+					if (gameObject != null)
+					{
+						currentSound.set3DAttributes(gameObject.transform.To3DAttributes());
+					}
+					currentSound.start();
+				}
+			}
+			yield return new WaitForSeconds(scrollSpeed);
+		}
+		dialogueTextUI.text = fullTextWithRichText;
+		isTextScrolling = false;
+		isFullTextShown = true;
+		ShowOptions(node);
+	}
+
+	private IEnumerator FadeInAndOutIndicator()
+	{
+		nextDialogueIndicatorCanvasGroup.alpha = 1f;
+		nextDialogueIndicatorImage.gameObject.SetActive(value: true);
+		UpdateAdvanceDialogueIndicatorSprite();
+		while (true)
+		{
+			yield return FadeCanvasGroup(nextDialogueIndicatorCanvasGroup, 1f, 0f, 1f);
+			yield return FadeCanvasGroup(nextDialogueIndicatorCanvasGroup, 0f, 1f, 1f);
+		}
+	}
+
+	private IEnumerator FadeCanvasGroup(CanvasGroup canvasGroup, float fromAlpha, float toAlpha, float duration)
+	{
+		float timeElapsed = 0f;
+		while (timeElapsed < duration)
+		{
+			canvasGroup.alpha = Mathf.Lerp(fromAlpha, toAlpha, timeElapsed / duration);
+			timeElapsed += Time.deltaTime;
+			yield return null;
+		}
+		canvasGroup.alpha = toAlpha;
+	}
+
+	private void ShowOptions(DialogueNode node)
+	{
+		if (node.options.Count <= 0)
+		{
+			return;
+		}
+		optionsAreVisible = true;
+		foreach (DialogueOption option in node.options)
+		{
+			GameObject gameObject = Object.Instantiate(buttonPrefab, buttonParent);
+			gameObject.GetComponentInChildren<TMP_Text>().text = option.optionText;
+			gameObject.GetComponent<Button>().onClick.AddListener(() =>
+			{
+				optionsAreVisible = false;
+				if (option.nextDialogueTree != null)
+				{
+					originalDialogueTree = currentDialogueTree;
+					originalIndex = currentIndex;
+					returningToOriginal = true;
+					StartDialogue(option.nextDialogueTree);
+				}
+				else
+				{
+					ShowNextDialogue();
+				}
+			});
+			instantiatedButtons.Add(gameObject);
+		}
+		GameObject gameObject2 = Object.Instantiate(scrollIndicatorPrefab, Vector3.zero, Quaternion.identity);
+		gameObject2.transform.SetParent(switchOptionsIndicatorParent, worldPositionStays: false);
+		gameObject2.transform.localPosition = Vector3.zero;
+		instantiatedScrollIndicator = gameObject2;
+		UpdateScrollIndicatorSprite();
+		selectedOptionIndex = 0;
+		UpdateHighlightedOption();
+		UpdateSelectOptionIndicatorPosition();
+		UpdateScrollIndicatorPosition();
+	}
+
+	private void UpdateScrollIndicatorPosition()
+	{
+		if (selectedOptionIndex >= 0 && selectedOptionIndex < instantiatedButtons.Count)
+		{
+			RectTransform component = instantiatedButtons[selectedOptionIndex].GetComponent<RectTransform>();
+			Vector3 localPosition = new Vector3(component.localPosition.x + scrollIndicatorOffset, component.localPosition.y, component.localPosition.z);
+			instantiatedScrollIndicator.transform.localPosition = localPosition;
+		}
+	}
+
+	private void ClearOptions()
+	{
+		foreach (GameObject instantiatedButton in instantiatedButtons)
+		{
+			Object.Destroy(instantiatedButton);
+		}
+		instantiatedButtons.Clear();
+		optionsAreVisible = false;
+	}
+
+	public void SelectOption(int optionIndex)
+	{
+		if (optionsAreVisible && optionIndex >= 0 && optionIndex < instantiatedButtons.Count)
+		{
+			selectedOptionIndex = optionIndex;
+			UpdateHighlightedOption();
+			instantiatedButtons[selectedOptionIndex].GetComponent<Button>().onClick.Invoke();
+		}
+	}
+
+	public void SetAutomaticDialogueState(bool isAutomatic)
+	{
+		isAutomaticDialogueActive = isAutomatic;
+	}
+
+	public void StartNPCDialogue(DialogueTree dialogueTree, Transform npcTransform)
+	{
+		if (activeNPCBubble != null)
+		{
+			Object.Destroy(activeNPCBubble);
+		}
+		if (dialogueTree == null || dialogueTree.dialogueNodes == null || dialogueTree.dialogueNodes.Count == 0)
+		{
+			Debug.LogWarning("Dialogue tree is empty or null.");
+			return;
+		}
+		if (GetDialogueProgress(dialogueTree.treeID))
+		{
+			Debug.Log("Dialogue with treeID " + dialogueTree.treeID + " has already been completed.");
+			return;
+		}
+		SetDialogueProgress(dialogueTree.treeID, isCompleted: true);
+		DialogueNode dialogueNode = dialogueTree.dialogueNodes[0];
+		GameObject gameObject = GameObject.Find(dialogueNode.npcName);
+		if (gameObject == null)
+		{
+			Debug.LogWarning("NPC not found: " + dialogueNode.npcName);
+			return;
+		}
+		Collider component = gameObject.GetComponent<Collider>();
+		if (component == null)
+		{
+			Debug.LogWarning("NPC collider not found.");
+			return;
+		}
+		Vector3 position = component.bounds.center + Vector3.up * 1.3f;
+		activeNPCBubble = Object.Instantiate(npcDialogueTextPrefab, position, Quaternion.identity);
+		activeNPCBubble.transform.SetParent(npcTransform);
+		TMP_Text componentInChildren = activeNPCBubble.GetComponentInChildren<TMP_Text>();
+		StartCoroutine(PlayNPCDialogueSequence(dialogueTree, componentInChildren));
+	}
+
+	private IEnumerator PlayNPCDialogueSequence(DialogueTree tree, TMP_Text textField)
+	{
+		EventInstance currentSound = default;
+		foreach (DialogueNode node in tree.dialogueNodes)
+		{
+			string fullText = node.dialogueText;
+			textField.text = "";
+			GameObject gameObject = GameObject.Find(node.npcName);
+			if (gameObject == null)
+			{
+				Debug.LogWarning("NPC not found: " + node.npcName);
+				continue;
+			}
+			Collider component = gameObject.GetComponent<Collider>();
+			if (component == null)
+			{
+				Debug.LogWarning("NPC collider not found.");
+				continue;
+			}
+			Vector3 position = component.bounds.center + Vector3.up * 1.3f;
+			activeNPCBubble.transform.position = position;
+			DialogueAudio audioSettings = node.dialogueAudio;
+			int validCharCount = 0;
+			int npcHash = node.npcName.GetHashCode();
+			bool hasPlayedFirstSound = false;
+			if (!node.useDialogueAudio)
+			{
+				if (currentSound.isValid())
+				{
+					currentSound.stop(FMOD.Studio.STOP_MODE.ALLOWFADEOUT);
+					currentSound.release();
+				}
+				if (!node.fmodSoundEvent.IsNull)
+				{
+					currentSound = RuntimeManager.CreateInstance(node.fmodSoundEvent);
+					currentSound.start();
+				}
+			}
+			for (int i = 0; i < fullText.Length; i++)
+			{
+				textField.text = fullText.Substring(0, i + 1);
+				char c = fullText[i];
+				if (node.useDialogueAudio && char.IsLetter(c))
+				{
+					validCharCount++;
+					if (audioSettings != null && (!hasPlayedFirstSound || validCharCount % audioSettings.frequency == 0))
+					{
+						hasPlayedFirstSound = true;
+						if (currentSound.isValid())
+						{
+							currentSound.stop(FMOD.Studio.STOP_MODE.ALLOWFADEOUT);
+							currentSound.release();
+						}
+						int value = char.ToLower(c) - 97;
+						value = Mathf.Clamp(value, 0, audioSettings.fmodSoundEvents.Length - 1);
+						EventReference eventReference = audioSettings.fmodSoundEvents[value];
+						currentSound = RuntimeManager.CreateInstance(eventReference);
+						float pitch = Mathf.Lerp(audioSettings.minPitch, audioSettings.maxPitch, (float)Mathf.Abs(npcHash % 100) / 100f);
+						currentSound.setPitch(pitch);
+						GameObject gameObject2 = null;
+						if (!string.IsNullOrEmpty(node.npcName))
+						{
+							gameObject2 = GameObject.Find(node.npcName);
+						}
+						if (gameObject2 == null)
+						{
+							gameObject2 = GameObject.FindWithTag("PlayerCamera");
+						}
+						if (gameObject2 != null)
+						{
+							currentSound.set3DAttributes(gameObject2.transform.To3DAttributes());
+						}
+						currentSound.start();
+					}
+				}
+				yield return new WaitForSeconds(scrollSpeed);
+			}
+			yield return new WaitForSeconds(3f);
+		}
+		if (currentSound.isValid())
+		{
+			currentSound.stop(FMOD.Studio.STOP_MODE.ALLOWFADEOUT);
+			currentSound.release();
+		}
+		Object.Destroy(activeNPCBubble);
+	}
 }

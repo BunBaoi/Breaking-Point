@@ -1,209 +1,180 @@
-using FMODUnity;
-using FMOD.Studio;
-using UnityEngine;
+using System;
 using System.Collections;
 using System.Collections.Generic;
-using System;
+using FMOD.Studio;
+using FMODUnity;
+using UnityEngine;
 
 public class AudioManager : MonoBehaviour
 {
-    [Header("Audio States")]
-    [SerializeField] private List<AudioState> audioStates;
-    [SerializeField] private string initialStateName;
-    private Dictionary<string, AudioState> audioStatesDictionary;
-    private List<EventInstance> activeSFXInstances = new List<EventInstance>();
-    private EventInstance musicInstance;
+	[Serializable]
+	public class AudioState
+	{
+		public string stateName;
 
-    private string currentStateName;
+		public EventReference musicEvent;
 
-    public static AudioManager Instance { get; private set; }
+		public EventReference[] sfxEvents;
 
-    [System.Serializable]
-    public class AudioState
-    {
-        public string stateName;
-        public EventReference musicEvent;
-        public EventReference[] sfxEvents;
-        public bool shouldMusicLoop;
-        public bool shouldSFXLoop;
-    }
+		public bool shouldMusicLoop;
 
-    void Awake()
-    {
-        if (Instance != null && Instance != this)
-        {
-            Destroy(gameObject);
-        }
-        else
-        {
-            Instance = this;
-            DontDestroyOnLoad(gameObject);
-        }
+		public bool shouldSFXLoop;
+	}
 
-        audioStatesDictionary = new Dictionary<string, AudioState>();
-        foreach (var state in audioStates)
-        {
-            audioStatesDictionary[state.stateName] = state;
-        }
+	[Header("Audio States")]
+	[SerializeField]
+	private List<AudioState> audioStates;
 
-        // Set the initial state
-        ChangeState(initialStateName);
-    }
+	[SerializeField]
+	private string initialStateName;
 
-    void Update()
-    {
-        // TESTING PURPOSES
-        /*if (Input.GetKeyDown(KeyCode.C))
-        {
-            ChangeState("Level 1 Soundtrack");
-        }
-        if (Input.GetKeyDown(KeyCode.E))
-        {
-            ChangeState("Test1");
-        }*/
-    }
+	private Dictionary<string, AudioState> audioStatesDictionary;
 
-    // Change the audio state based on state name
-    public void ChangeState(string newStateName)
-    {
-        if (audioStatesDictionary.TryGetValue(newStateName, out AudioState newState))
-        {
-            if (newStateName == currentStateName) return;
+	private List<EventInstance> activeSFXInstances = new List<EventInstance>();
 
-            StopCurrentAudio();
+	private EventInstance musicInstance;
 
-            currentStateName = newStateName;
+	private string currentStateName;
 
-            PlayMusic(newState.musicEvent, newState.shouldMusicLoop);
+	public static AudioManager Instance { get; private set; }
 
-            PlaySFX(newState.sfxEvents, newState.shouldSFXLoop);
-        }
-        else
-        {
-            Debug.LogWarning("State not found: " + newStateName);
-        }
-    }
+	private void Awake()
+	{
+		if (Instance != null && Instance != this)
+		{
+			UnityEngine.Object.Destroy(base.gameObject);
+		}
+		else
+		{
+			Instance = this;
+			UnityEngine.Object.DontDestroyOnLoad(base.gameObject);
+		}
+		audioStatesDictionary = new Dictionary<string, AudioState>();
+		foreach (AudioState audioState in audioStates)
+		{
+			audioStatesDictionary[audioState.stateName] = audioState;
+		}
+		ChangeState(initialStateName);
+	}
 
-    // Play Music event
-    private void PlayMusic(EventReference musicEvent, bool shouldLoop)
-    {
-        if (musicEvent.Guid == Guid.Empty) return;
+	private void Update()
+	{
+	}
 
-        musicInstance = RuntimeManager.CreateInstance(musicEvent);
-        musicInstance.start();
+	public void ChangeState(string newStateName)
+	{
+		if (audioStatesDictionary.TryGetValue(newStateName, out var value))
+		{
+			if (!(newStateName == currentStateName))
+			{
+				StopCurrentAudio();
+				currentStateName = newStateName;
+				PlayMusic(value.musicEvent, value.shouldMusicLoop);
+				PlaySFX(value.sfxEvents, value.shouldSFXLoop);
+			}
+		}
+		else
+		{
+			Debug.LogWarning("State not found: " + newStateName);
+		}
+	}
 
-        StartCoroutine(FadeInAudio(musicInstance, 1.5f, true));
+	private void PlayMusic(EventReference musicEvent, bool shouldLoop)
+	{
+		if (!(musicEvent.Guid == Guid.Empty))
+		{
+			musicInstance = RuntimeManager.CreateInstance(musicEvent);
+			musicInstance.start();
+			StartCoroutine(FadeInAudio(musicInstance, 1.5f, isMusic: true));
+			if (shouldLoop)
+			{
+				StartCoroutine(LoopAudio(musicInstance, isMusic: true));
+			}
+		}
+	}
 
-        if (shouldLoop)
-        {
-            StartCoroutine(LoopAudio(musicInstance, true));
-        }
-    }
+	private void PlaySFX(EventReference[] sfxEvents, bool shouldLoop)
+	{
+		for (int i = 0; i < sfxEvents.Length; i++)
+		{
+			EventReference eventReference = sfxEvents[i];
+			if (!(eventReference.Guid == Guid.Empty))
+			{
+				EventInstance eventInstance = RuntimeManager.CreateInstance(eventReference);
+				eventInstance.start();
+				activeSFXInstances.Add(eventInstance);
+				StartCoroutine(FadeInAudio(eventInstance, 1f, isMusic: false));
+				if (shouldLoop)
+				{
+					StartCoroutine(LoopAudio(eventInstance, isMusic: false));
+				}
+			}
+		}
+	}
 
-    private void PlaySFX(EventReference[] sfxEvents, bool shouldLoop)
-    {
-        foreach (EventReference sfx in sfxEvents)
-        {
-            if (sfx.Guid == Guid.Empty) continue;
+	private IEnumerator LoopAudio(EventInstance audioInstance, bool isMusic)
+	{
+		while (true)
+		{
+			audioInstance.getPlaybackState(out var state);
+			if (state == PLAYBACK_STATE.STOPPED)
+			{
+				audioInstance.start();
+				if (isMusic)
+				{
+					yield return new WaitForSeconds(0.1f);
+				}
+			}
+			yield return null;
+		}
+	}
 
-            EventInstance sfxInstance = RuntimeManager.CreateInstance(sfx);
-            sfxInstance.start();
+	private void StopCurrentAudio()
+	{
+		if (musicInstance.isValid())
+		{
+			StartCoroutine(FadeOutAudio(musicInstance, 2f, isMusic: true));
+			musicInstance.release();
+		}
+		foreach (EventInstance activeSFXInstance in activeSFXInstances)
+		{
+			if (activeSFXInstance.isValid())
+			{
+				StartCoroutine(FadeOutAudio(activeSFXInstance, 2f, isMusic: false));
+				activeSFXInstance.release();
+			}
+		}
+		activeSFXInstances.Clear();
+	}
 
-            activeSFXInstances.Add(sfxInstance);
+	private IEnumerator FadeOutAudio(EventInstance audioInstance, float fadeDuration, bool isMusic)
+	{
+		float startVolume = 1f;
+		float endVolume = 0f;
+		float elapsedTime = 0f;
+		while (elapsedTime < fadeDuration)
+		{
+			float volume = Mathf.Lerp(startVolume, endVolume, elapsedTime / fadeDuration);
+			audioInstance.setVolume(volume);
+			elapsedTime += Time.deltaTime;
+			yield return null;
+		}
+		audioInstance.setVolume(endVolume);
+	}
 
-            StartCoroutine(FadeInAudio(sfxInstance, 1.0f, false));
-
-            if (shouldLoop)
-            {
-                StartCoroutine(LoopAudio(sfxInstance, false));
-            }
-        }
-    }
-
-    // For looping
-    private IEnumerator LoopAudio(EventInstance audioInstance, bool isMusic)
-    {
-        while (true)
-        {
-            bool isPlaying = false;
-            audioInstance.getPlaybackState(out FMOD.Studio.PLAYBACK_STATE state);
-            if (state == FMOD.Studio.PLAYBACK_STATE.STOPPED)
-            {
-                isPlaying = false;
-            }
-            else
-            {
-                isPlaying = true;
-            }
-
-            if (!isPlaying)
-            {
-                // Restart the audio when it finishes
-                audioInstance.start();
-
-                if (isMusic)
-                {
-                    yield return new WaitForSeconds(0.1f); // Adjust delay if needed
-                }
-            }
-
-            yield return null;
-        }
-    }
-
-    private void StopCurrentAudio()
-    {
-        if (musicInstance.isValid())
-        {
-            StartCoroutine(FadeOutAudio(musicInstance, 2f, true));
-            musicInstance.release();
-        }
-
-        foreach (var sfxInstance in activeSFXInstances)
-        {
-            if (sfxInstance.isValid())
-            {
-                StartCoroutine(FadeOutAudio(sfxInstance, 2f, false));
-                sfxInstance.release();
-            }
-        }
-
-        activeSFXInstances.Clear();
-    }
-
-    private IEnumerator FadeOutAudio(EventInstance audioInstance, float fadeDuration, bool isMusic)
-    {
-        float startVolume = 1.0f;
-        float endVolume = 0.0f;
-        float elapsedTime = 0.0f;
-
-        while (elapsedTime < fadeDuration)
-        {
-            float currentVolume = Mathf.Lerp(startVolume, endVolume, elapsedTime / fadeDuration);
-            audioInstance.setVolume(currentVolume);
-            elapsedTime += Time.deltaTime;
-            yield return null;
-        }
-
-        audioInstance.setVolume(endVolume);
-    }
-
-    private IEnumerator FadeInAudio(EventInstance audioInstance, float fadeDuration, bool isMusic)
-    {
-        float startVolume = 0.0f;
-        float endVolume = 1.0f;
-        float elapsedTime = 0.0f;
-
-        audioInstance.setVolume(startVolume);
-
-        while (elapsedTime < fadeDuration)
-        {
-            float currentVolume = Mathf.Lerp(startVolume, endVolume, elapsedTime / fadeDuration);
-            audioInstance.setVolume(currentVolume);
-            elapsedTime += Time.deltaTime;
-            yield return null;
-        }
-
-        audioInstance.setVolume(endVolume);
-    }
+	private IEnumerator FadeInAudio(EventInstance audioInstance, float fadeDuration, bool isMusic)
+	{
+		float startVolume = 0f;
+		float endVolume = 1f;
+		float elapsedTime = 0f;
+		audioInstance.setVolume(startVolume);
+		while (elapsedTime < fadeDuration)
+		{
+			float volume = Mathf.Lerp(startVolume, endVolume, elapsedTime / fadeDuration);
+			audioInstance.setVolume(volume);
+			elapsedTime += Time.deltaTime;
+			yield return null;
+		}
+		audioInstance.setVolume(endVolume);
+	}
 }

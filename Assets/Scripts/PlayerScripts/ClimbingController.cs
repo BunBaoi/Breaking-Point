@@ -1,135 +1,131 @@
-using System.Collections;
-using System.Collections.Generic;
 using UnityEngine;
 
 public class ClimbingController : MonoBehaviour
 {
-    [Header("Climbing Parameters")]
-    public float climbSpeed = 5f;
-    public float maxArmReach = 2f;
-    public float pullForce = 20f;
+	[Header("Climbing Parameters")]
+	public float climbSpeed = 5f;
 
-    [Header("Hand Transforms")]
-    public Transform leftHandTransform;
-    public Transform rightHandTransform;
-    public Transform cameraTransform;
+	public float maxArmReach = 2f;
 
-    [Header("Climbing States")]
-    private bool leftHandHolding = false;
-    private bool rightHandHolding = false;
-    private Vector3 leftHandHoldPosition;
-    private Vector3 rightHandHoldPosition;
-    private Vector3 leftHandOriginalLocalPos;
-    private Vector3 rightHandOriginalLocalPos;
+	public float pullForce = 20f;
 
-    private CharacterController characterController;
-    private PlayerMovement playerMovement;
+	[Header("Hand Transforms")]
+	public Transform leftHandTransform;
 
-    private void Start()
-    {
-        characterController = GetComponent<CharacterController>();
-        playerMovement = GetComponent<PlayerMovement>();
+	public Transform rightHandTransform;
 
-        // Store original hand positions
-        leftHandOriginalLocalPos = leftHandTransform.localPosition;
-        rightHandOriginalLocalPos = rightHandTransform.localPosition;
-    }
+	public Transform cameraTransform;
 
-    public bool TryGrab(bool isLeftHand, string climbableTag)
-    {
-        RaycastHit hit;
-        Vector3 rayOrigin = isLeftHand ? leftHandTransform.position : rightHandTransform.position;
+	[Header("Climbing States")]
+	private bool leftHandHolding;
 
-        if (Physics.Raycast(rayOrigin, cameraTransform.forward, out hit, maxArmReach))
-        {
-            if (hit.collider.CompareTag(climbableTag))
-            {
-                if (isLeftHand)
-                {
-                    leftHandHolding = true;
-                    leftHandHoldPosition = hit.point;
-                }
-                else
-                {
-                    rightHandHolding = true;
-                    rightHandHoldPosition = hit.point;
-                }
-                return true;
-            }
-        }
-        return false;
-    }
+	private bool rightHandHolding;
 
-    public void Release(bool isLeftHand)
-    {
-        if (isLeftHand)
-        {
-            leftHandHolding = false;
-        }
-        else
-        {
-            rightHandHolding = false;
-        }
-    }
+	private Vector3 leftHandHoldPosition;
 
-    public bool IsHolding()
-    {
-        return leftHandHolding || rightHandHolding;
-    }
+	private Vector3 rightHandHoldPosition;
 
-    public void HandleClimbingMovement()
-    {
-        float vertical = Input.GetAxis("Vertical");
-        float horizontal = Input.GetAxis("Horizontal");
+	private Vector3 leftHandOriginalLocalPos;
 
-        Vector3 climbDirection = (cameraTransform.up * vertical + cameraTransform.right * horizontal).normalized;
-        Vector3 movement = climbDirection * climbSpeed * Time.deltaTime;
+	private Vector3 rightHandOriginalLocalPos;
 
-        // Apply movement
-        characterController.Move(movement);
+	private CharacterController characterController;
 
-        // Pull towards hold points
-        if (leftHandHolding)
-        {
-            PullTowardsPoint(leftHandHoldPosition);
-        }
-        if (rightHandHolding)
-        {
-            PullTowardsPoint(rightHandHoldPosition);
-        }
-    }
+	private PlayerMovement playerMovement;
 
-    private void PullTowardsPoint(Vector3 point)
-    {
-        Vector3 pullDirection = (point - transform.position).normalized;
-        characterController.Move(pullDirection * pullForce * Time.deltaTime);
-    }
+	private void Start()
+	{
+		characterController = GetComponent<CharacterController>();
+		playerMovement = GetComponent<PlayerMovement>();
+		leftHandOriginalLocalPos = leftHandTransform.localPosition;
+		rightHandOriginalLocalPos = rightHandTransform.localPosition;
+	}
 
-    public void UpdateHandPositions()
-    {
-        if (leftHandHolding)
-        {
-            leftHandTransform.position = leftHandHoldPosition;
-        }
-        else
-        {
-            leftHandTransform.localPosition = Vector3.Lerp(leftHandTransform.localPosition, leftHandOriginalLocalPos, Time.deltaTime * 10f);
-        }
+	public bool TryGrab(bool isLeftHand, string climbableTag)
+	{
+		if (Physics.Raycast(isLeftHand ? leftHandTransform.position : rightHandTransform.position, cameraTransform.forward, out var hitInfo, maxArmReach) && hitInfo.collider.CompareTag(climbableTag))
+		{
+			if (isLeftHand)
+			{
+				leftHandHolding = true;
+				leftHandHoldPosition = hitInfo.point;
+			}
+			else
+			{
+				rightHandHolding = true;
+				rightHandHoldPosition = hitInfo.point;
+			}
+			return true;
+		}
+		return false;
+	}
 
-        if (rightHandHolding)
-        {
-            rightHandTransform.position = rightHandHoldPosition;
-        }
-        else
-        {
-            rightHandTransform.localPosition = Vector3.Lerp(rightHandTransform.localPosition, rightHandOriginalLocalPos, Time.deltaTime * 10f);
-        }
-    }
+	public void Release(bool isLeftHand)
+	{
+		if (isLeftHand)
+		{
+			leftHandHolding = false;
+		}
+		else
+		{
+			rightHandHolding = false;
+		}
+	}
 
-    // Reset climbing state
-    public void ResetClimbingState()
-    {
-        leftHandHolding = false;
-        rightHandHolding = false;
-    }
+	public bool IsHolding()
+	{
+		if (!leftHandHolding)
+		{
+			return rightHandHolding;
+		}
+		return true;
+	}
+
+	public void HandleClimbingMovement()
+	{
+		float axis = Input.GetAxis("Vertical");
+		float axis2 = Input.GetAxis("Horizontal");
+		Vector3 motion = (cameraTransform.up * axis + cameraTransform.right * axis2).normalized * climbSpeed * Time.deltaTime;
+		characterController.Move(motion);
+		if (leftHandHolding)
+		{
+			PullTowardsPoint(leftHandHoldPosition);
+		}
+		if (rightHandHolding)
+		{
+			PullTowardsPoint(rightHandHoldPosition);
+		}
+	}
+
+	private void PullTowardsPoint(Vector3 point)
+	{
+		Vector3 normalized = (point - base.transform.position).normalized;
+		characterController.Move(normalized * pullForce * Time.deltaTime);
+	}
+
+	public void UpdateHandPositions()
+	{
+		if (leftHandHolding)
+		{
+			leftHandTransform.position = leftHandHoldPosition;
+		}
+		else
+		{
+			leftHandTransform.localPosition = Vector3.Lerp(leftHandTransform.localPosition, leftHandOriginalLocalPos, Time.deltaTime * 10f);
+		}
+		if (rightHandHolding)
+		{
+			rightHandTransform.position = rightHandHoldPosition;
+		}
+		else
+		{
+			rightHandTransform.localPosition = Vector3.Lerp(rightHandTransform.localPosition, rightHandOriginalLocalPos, Time.deltaTime * 10f);
+		}
+	}
+
+	public void ResetClimbingState()
+	{
+		leftHandHolding = false;
+		rightHandHolding = false;
+	}
 }

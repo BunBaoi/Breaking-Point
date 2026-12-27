@@ -1,93 +1,94 @@
-using UnityEngine;
 using TMPro;
+using UnityEngine;
 using UnityEngine.EventSystems;
 
-public class GlowButtonEffect : MonoBehaviour, IPointerEnterHandler, IPointerExitHandler, IPointerDownHandler, IPointerUpHandler
+public class GlowButtonEffect : MonoBehaviour, IPointerEnterHandler, IEventSystemHandler, IPointerExitHandler, IPointerDownHandler, IPointerUpHandler
 {
-    private Vector3 originalScale;
-    private TextMeshProUGUI buttonText;
-    private Material textMaterial;
+	private Vector3 originalScale;
 
-    [Header("Text Colors")]
-    public Color defaultColor = Color.white;
-    public Color hoverColor = Color.yellow;
-    public Color pressedColor = Color.red;
+	private TextMeshProUGUI buttonText;
 
-    [Header("Glow Settings")]
-    public Color defaultGlowColor = Color.white;
-    public float defaultGlowPower = 0.1f;
+	private Material textMaterial;
 
-    public Color hoverGlowColor = Color.yellow;
-    public float hoverGlowPower = 0.5f;
+	[Header("Text Colors")]
+	public Color defaultColor = Color.white;
 
-    public Color pressedGlowColor = Color.red;
-    public float pressedGlowPower = 0.7f;
+	public Color hoverColor = Color.yellow;
 
-    [Header("Hover Scale")]
-    public float hoverScaleMultiplier = 1.2f;
+	public Color pressedColor = Color.red;
 
-    private bool isHovered = false;
+	[Header("Glow Settings")]
+	public Color defaultGlowColor = Color.white;
 
-    void Start()
-    {
-        originalScale = transform.localScale;
-        buttonText = GetComponentInChildren<TextMeshProUGUI>();
+	public float defaultGlowPower = 0.1f;
 
-        if (buttonText != null)
-        {
-            textMaterial = buttonText.fontMaterial;
-            ApplyState(defaultColor, defaultGlowColor, defaultGlowPower);
-        }
-    }
+	public Color hoverGlowColor = Color.yellow;
 
-    public void OnPointerEnter(PointerEventData eventData)
-    {
-        if (!isHovered)
-        {
-            transform.localScale = originalScale * hoverScaleMultiplier;
-            ApplyState(hoverColor, hoverGlowColor, hoverGlowPower);
-            isHovered = true;
-        }
-    }
+	public float hoverGlowPower = 0.5f;
 
-    public void OnPointerExit(PointerEventData eventData)
-    {
-        transform.localScale = originalScale;
-        ApplyState(defaultColor, defaultGlowColor, defaultGlowPower);
-        isHovered = false;
-    }
+	public Color pressedGlowColor = Color.red;
 
-    public void OnPointerDown(PointerEventData eventData)
-    {
-        ApplyState(pressedColor, pressedGlowColor, pressedGlowPower);
-    }
+	public float pressedGlowPower = 0.7f;
 
-    public void OnPointerUp(PointerEventData eventData)
-    {
-        // Return to hover state if still hovering, otherwise default
-        if (isHovered)
-        {
-            ApplyState(hoverColor, hoverGlowColor, hoverGlowPower);
-        }
-        else
-        {
-            ApplyState(defaultColor, defaultGlowColor, defaultGlowPower);
-        }
-    }
+	[Header("Hover Scale")]
+	public float hoverScaleMultiplier = 1.2f;
 
-    private void ApplyState(Color textColor, Color glowColor, float glowPower)
-    {
-        if (buttonText != null && textMaterial != null)
-        {
-            buttonText.color = textColor;
+	private bool isHovered;
 
-            // Set glow parameters
-            textMaterial.EnableKeyword("GLOW_ON");
-            textMaterial.SetColor("_GlowColor", glowColor);
-            textMaterial.SetFloat("_GlowPower", glowPower);
+	private void Start()
+	{
+		originalScale = base.transform.localScale;
+		buttonText = GetComponentInChildren<TextMeshProUGUI>();
+		if (buttonText != null)
+		{
+			textMaterial = buttonText.fontMaterial;
+			ApplyState(defaultColor, defaultGlowColor, defaultGlowPower);
+		}
+	}
 
-            // Force material update
-            buttonText.fontMaterial = textMaterial;
-        }
-    }
+	public void OnPointerEnter(PointerEventData eventData)
+	{
+		if (!isHovered)
+		{
+			base.transform.localScale = originalScale * hoverScaleMultiplier;
+			ApplyState(hoverColor, hoverGlowColor, hoverGlowPower);
+			isHovered = true;
+		}
+	}
+
+	public void OnPointerExit(PointerEventData eventData)
+	{
+		base.transform.localScale = originalScale;
+		ApplyState(defaultColor, defaultGlowColor, defaultGlowPower);
+		isHovered = false;
+	}
+
+	public void OnPointerDown(PointerEventData eventData)
+	{
+		ApplyState(pressedColor, pressedGlowColor, pressedGlowPower);
+	}
+
+	public void OnPointerUp(PointerEventData eventData)
+	{
+		if (isHovered)
+		{
+			ApplyState(hoverColor, hoverGlowColor, hoverGlowPower);
+		}
+		else
+		{
+			ApplyState(defaultColor, defaultGlowColor, defaultGlowPower);
+		}
+	}
+
+	private void ApplyState(Color textColor, Color glowColor, float glowPower)
+	{
+		if (buttonText != null && textMaterial != null)
+		{
+			buttonText.color = textColor;
+			textMaterial.EnableKeyword("GLOW_ON");
+			textMaterial.SetColor("_GlowColor", glowColor);
+			textMaterial.SetFloat("_GlowPower", glowPower);
+			buttonText.fontMaterial = textMaterial;
+		}
+	}
 }

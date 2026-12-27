@@ -1,71 +1,71 @@
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
-using System.Collections.Generic;
 
 public class CompassManager : MonoBehaviour
 {
-    public static CompassManager Instance;
+	public static CompassManager Instance;
 
-    [SerializeField] private RectTransform compassRect; // Scroll view content Rect
-    [SerializeField] private GameObject compassMarkerPrefab;
-    [SerializeField] private float compassWidth = 2000f; // Full scroll rect width representing 360 degrees
-    [SerializeField] private Transform playerCamera;
+	[SerializeField]
+	private RectTransform compassRect;
 
-    private Dictionary<Transform, RectTransform> objectiveMarkers = new Dictionary<Transform, RectTransform>();
+	[SerializeField]
+	private GameObject compassMarkerPrefab;
 
-    private void Awake()
-    {
-        if (Instance == null) Instance = this;
-    }
+	[SerializeField]
+	private float compassWidth = 2000f;
 
-    private void Update()
-    {
-        if (playerCamera == null) return;
+	[SerializeField]
+	private Transform playerCamera;
 
-        float playerYaw = playerCamera.eulerAngles.y;
+	private Dictionary<Transform, RectTransform> objectiveMarkers = new Dictionary<Transform, RectTransform>();
 
-        foreach (var pair in objectiveMarkers)
-        {
-            Transform objective = pair.Key;
-            RectTransform marker = pair.Value;
+	private void Awake()
+	{
+		if (Instance == null)
+		{
+			Instance = this;
+		}
+	}
 
-            Vector3 directionToObjective = objective.position - playerCamera.position;
-            float angleToObjective = Quaternion.LookRotation(directionToObjective).eulerAngles.y;
+	private void Update()
+	{
+		if (playerCamera == null)
+		{
+			return;
+		}
+		float y = playerCamera.eulerAngles.y;
+		foreach (KeyValuePair<Transform, RectTransform> objectiveMarker in objectiveMarkers)
+		{
+			Transform key = objectiveMarker.Key;
+			RectTransform value = objectiveMarker.Value;
+			float y2 = Quaternion.LookRotation(key.position - playerCamera.position).eulerAngles.y;
+			float x = Mathf.DeltaAngle(y, y2) / 180f * (compassWidth / 2f);
+			value.anchoredPosition = new Vector2(x, value.anchoredPosition.y);
+		}
+		float horizontalNormalizedPosition = y / 360f;
+		ScrollRect componentInParent = compassRect.GetComponentInParent<ScrollRect>();
+		if (componentInParent != null)
+		{
+			componentInParent.horizontalNormalizedPosition = horizontalNormalizedPosition;
+		}
+	}
 
-            float deltaAngle = Mathf.DeltaAngle(playerYaw, angleToObjective); // -180 to 180
+	public void RegisterObjective(Transform objective)
+	{
+		if (!objectiveMarkers.ContainsKey(objective))
+		{
+			RectTransform component = Object.Instantiate(compassMarkerPrefab, compassRect).GetComponent<RectTransform>();
+			objectiveMarkers.Add(objective, component);
+		}
+	}
 
-            // Map angle to X position
-            float normalized = deltaAngle / 180f;
-            float xPos = normalized * (compassWidth / 2f);
-
-            // Assign position relative to center of compass
-            marker.anchoredPosition = new Vector2(xPos, marker.anchoredPosition.y);
-        }
-
-        // Center the scroll view on playerYaw
-        float scrollNormalized = playerYaw / 360f; // 0 to 1
-        ScrollRect scroll = compassRect.GetComponentInParent<ScrollRect>();
-        if (scroll != null)
-        {
-            scroll.horizontalNormalizedPosition = scrollNormalized;
-        }
-    }
-
-    public void RegisterObjective(Transform objective)
-    {
-        if (objectiveMarkers.ContainsKey(objective)) return;
-
-        GameObject markerGO = Instantiate(compassMarkerPrefab, compassRect);
-        RectTransform markerRT = markerGO.GetComponent<RectTransform>();
-        objectiveMarkers.Add(objective, markerRT);
-    }
-
-    public void UnregisterObjective(Transform objective)
-    {
-        if (objectiveMarkers.TryGetValue(objective, out RectTransform marker))
-        {
-            Destroy(marker.gameObject);
-            objectiveMarkers.Remove(objective);
-        }
-    }
+	public void UnregisterObjective(Transform objective)
+	{
+		if (objectiveMarkers.TryGetValue(objective, out var value))
+		{
+			Object.Destroy(value.gameObject);
+			objectiveMarkers.Remove(objective);
+		}
+	}
 }

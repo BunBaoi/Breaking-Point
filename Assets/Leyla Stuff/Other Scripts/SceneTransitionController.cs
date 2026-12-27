@@ -1,119 +1,102 @@
-using UnityEngine;
-using UnityEngine.UI;
-using UnityEngine.SceneManagement;
 using System.Collections;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+using UnityEngine.UI;
 
 public class SceneTransitionController : MonoBehaviour
 {
-    public float transitionDuration = 1.0f;
-    public Image transitionImage;
+	public float transitionDuration = 1f;
 
-    private PlayerMovement playerMovement;
-    private InventoryManager inventoryManager;
+	public Image transitionImage;
 
-    private CanvasGroup canvasGroup;
+	private PlayerMovement playerMovement;
 
-    private void Start()
-    {
-        canvasGroup = transitionImage.GetComponent<CanvasGroup>();
+	private InventoryManager inventoryManager;
 
-        canvasGroup.alpha = 0f;
-    }
+	private CanvasGroup canvasGroup;
 
-    public void StartTransition(string sceneName)
-    {
-        GameManager.Instance.ShowLoadingPanel();
-        // Start the transition coroutine
-        StartCoroutine(Transition(sceneName));
+	private void Start()
+	{
+		canvasGroup = transitionImage.GetComponent<CanvasGroup>();
+		canvasGroup.alpha = 0f;
+	}
 
-        Transform parent = transform.parent;
+	public void StartTransition(string sceneName)
+	{
+		GameManager.Instance.ShowLoadingPanel();
+		StartCoroutine(Transition(sceneName));
+		Transform parent = base.transform.parent;
+		if (parent == null || parent.name != "GameManager")
+		{
+			Object.DontDestroyOnLoad(base.gameObject);
+		}
+		GameObject gameObject = GameObject.FindGameObjectWithTag("Player");
+		if (gameObject != null)
+		{
+			playerMovement = gameObject.GetComponent<PlayerMovement>();
+			inventoryManager = gameObject.GetComponent<InventoryManager>();
+			if (playerMovement != null)
+			{
+				playerMovement.SetMovementState(state: false);
+			}
+			if (inventoryManager != null)
+			{
+				inventoryManager.enabled = false;
+			}
+		}
+	}
 
-        if ((parent == null || parent.name != "GameManager"))
-        {
-            DontDestroyOnLoad(gameObject);
-        }
+	private IEnumerator Transition(string sceneName)
+	{
+		canvasGroup.gameObject.SetActive(value: true);
+		while (canvasGroup.alpha < 1f)
+		{
+			Time.timeScale = 1f;
+			canvasGroup.alpha += Time.deltaTime / transitionDuration;
+			yield return null;
+		}
+		if (GameOverMenu.Instance != null)
+		{
+			GameOverMenu.Instance.HideGameOverPanel();
+		}
+		canvasGroup.alpha = 1f;
+		AsyncOperation asyncLoad = SceneManager.LoadSceneAsync(sceneName);
+		while (!asyncLoad.isDone)
+		{
+			yield return null;
+		}
+		while (canvasGroup.alpha > 0f)
+		{
+			canvasGroup.alpha -= Time.deltaTime / transitionDuration;
+			yield return null;
+		}
+		GameManager.Instance.HideLoadingPanel();
+		canvasGroup.alpha = 0f;
+		canvasGroup.gameObject.SetActive(value: false);
+		StartCoroutine(DestroyObject());
+	}
 
-        GameObject playerObject = GameObject.FindGameObjectWithTag("Player");
-        if (playerObject != null)
-        {
-            playerMovement = playerObject.GetComponent<PlayerMovement>();
-            inventoryManager = playerObject.GetComponent<InventoryManager>();
-
-            if (playerMovement != null)
-            {
-                playerMovement.SetMovementState(false);
-            }
-            if (inventoryManager != null)
-            {
-                inventoryManager.enabled = false;
-            }
-        }
-    }
-
-    private IEnumerator Transition(string sceneName)
-    {
-        canvasGroup.gameObject.SetActive(true);
-        // Fade to black
-        while (canvasGroup.alpha < 1)
-        {
-            Time.timeScale = 1;
-            canvasGroup.alpha += Time.deltaTime / transitionDuration;
-            yield return null;
-        }
-
-        if (GameOverMenu.Instance != null)
-        {
-            GameOverMenu.Instance.HideGameOverPanel();
-        }
-
-        canvasGroup.alpha = 1f;
-
-        AsyncOperation asyncLoad = SceneManager.LoadSceneAsync(sceneName);
-
-        while (!asyncLoad.isDone)
-        {
-            yield return null;
-        }
-
-        // Fade back out
-        while (canvasGroup.alpha > 0)
-        {
-            canvasGroup.alpha -= Time.deltaTime / transitionDuration;
-            yield return null;
-        }
-
-        GameManager.Instance.HideLoadingPanel();
-
-        canvasGroup.alpha = 0f;
-        canvasGroup.gameObject.SetActive(false);
-        StartCoroutine(DestroyObject());
-    }
-
-    private IEnumerator DestroyObject()
-    {
-        yield return new WaitForSeconds(0.1f);
-
-        Transform parent = transform.parent;
-
-        if ((parent == null || parent.name != "GameManager"))
-        {
-            Destroy(gameObject);
-        }
-
-        GameObject playerObject = GameObject.FindGameObjectWithTag("Player");
-        if (playerObject != null)
-        {
-            playerMovement = playerObject.GetComponent<PlayerMovement>();
-            inventoryManager = playerObject.GetComponent<InventoryManager>();
-
-            if (playerMovement != null)
-            {
-                playerMovement.SetMovementState(true);
-            }
-            if (inventoryManager != null)
-            {
-                inventoryManager.enabled = true;
-            }
-        }
-    }
+	private IEnumerator DestroyObject()
+	{
+		yield return new WaitForSeconds(0.1f);
+		Transform parent = base.transform.parent;
+		if (parent == null || parent.name != "GameManager")
+		{
+			Object.Destroy(base.gameObject);
+		}
+		GameObject gameObject = GameObject.FindGameObjectWithTag("Player");
+		if (gameObject != null)
+		{
+			playerMovement = gameObject.GetComponent<PlayerMovement>();
+			inventoryManager = gameObject.GetComponent<InventoryManager>();
+			if (playerMovement != null)
+			{
+				playerMovement.SetMovementState(state: true);
+			}
+			if (inventoryManager != null)
+			{
+				inventoryManager.enabled = true;
+			}
+		}
+	}
 }
