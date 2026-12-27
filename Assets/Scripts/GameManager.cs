@@ -107,7 +107,16 @@ public class GameManager : MonoBehaviour
 
     void Update()
     {
-        if (BoolManager.Instance.GetBool(boolName) && !returnToMainMenuTriggered)
+        // Reset when returning to the Main Menu
+        if (SceneManager.GetActiveScene().name == (sceneToLoad))
+        {
+            returnToMainMenuTriggered = false;
+            return;
+        }
+
+        if (BoolManager.Instance != null &&
+            BoolManager.Instance.GetBool(boolName) &&
+            !returnToMainMenuTriggered)
         {
             if (sceneTransition != null)
             {
