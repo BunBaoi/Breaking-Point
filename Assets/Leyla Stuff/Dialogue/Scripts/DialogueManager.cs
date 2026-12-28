@@ -19,6 +19,9 @@ public class DialogueManager : MonoBehaviour
     private GameObject dialoguePanel;
 
     [SerializeField]
+    private GameObject backgroundPanel;
+
+    [SerializeField]
     private Canvas dialogueCanvas;
 
     [SerializeField]
@@ -245,6 +248,10 @@ public class DialogueManager : MonoBehaviour
         {
             dialoguePanel.SetActive(value: false);
         }
+        if (backgroundPanel != null)
+        {
+            backgroundPanel.SetActive(value: false);
+        }
     }
 
     private void Start()
@@ -278,6 +285,14 @@ public class DialogueManager : MonoBehaviour
         UpdateAdvanceDialogueIndicatorSprite();
         UpdateScrollIndicatorSprite();
         UpdateSelectOptionIndicatorSprite();
+    }
+
+    public void SetBackgroundPanelActive(bool state)
+    {
+        if (backgroundPanel != null)
+        {
+            backgroundPanel.SetActive(state);
+        }
     }
 
     public void SetInventoryActive(bool isActive)
@@ -665,6 +680,10 @@ public class DialogueManager : MonoBehaviour
             return;
         }
         // Starting a dialogue is not completion.
+        if (backgroundPanel != null)
+        {
+            backgroundPanel.SetActive(value: true);
+        }
         pendingDialogueIDs.Clear();
         dialogueReturnStack.Clear();
         pendingDialogueIDs.Add(dialogueTree.treeID);
@@ -943,6 +962,11 @@ public class DialogueManager : MonoBehaviour
         if (dialoguePanel != null)
         {
             dialoguePanel.SetActive(false);
+        }
+
+        if (backgroundPanel != null)
+        {
+            backgroundPanel.SetActive(value: false);
         }
 
         Debug.Log("Dialogue cancelled without completing it.");

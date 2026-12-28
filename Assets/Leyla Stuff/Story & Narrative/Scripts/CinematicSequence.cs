@@ -366,7 +366,11 @@ public class CinematicSequence : MonoBehaviour
 		yield return new WaitForSeconds(chapterDisplayDuration);
 		yield return StartCoroutine(FadeText(chapterText, textFadeOutDuration, 0f));
 		OnCinematicStarted?.Invoke();
-	}
+        if (DialogueManager.Instance != null)
+        {
+            DialogueManager.Instance.SetBackgroundPanelActive(false);
+        }
+    }
 
 	private void ShowRandomText(string text)
 	{
@@ -471,7 +475,11 @@ public class CinematicSequence : MonoBehaviour
 			Debug.LogError("Camera point B not found: " + cinematicData.pointB);
 			yield break;
 		}
-		float elapsedTime = 0f;
+        if (DialogueManager.Instance != null)
+        {
+            DialogueManager.Instance.SetBackgroundPanelActive(false);
+        }
+        float elapsedTime = 0f;
 		Vector3 startPosition = gameObject.transform.position;
 		Vector3 endPosition = gameObject2.transform.position;
 		Quaternion startRotation = gameObject.transform.rotation;

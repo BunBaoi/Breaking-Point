@@ -281,17 +281,34 @@ public class NPCDialogue : MonoBehaviour
 		}
 	}
 
-	private void OnTriggerStay(Collider other)
-	{
-		if (other.CompareTag("Player") && playerInRange && interactTextInstance != null)
-		{
-			UpdateSprite(iconObject.gameObject, interactActionName);
-			PositionAndRotateInteractText(player, smooth: true);
-			interactTextInstance.SetActive(value: true);
-		}
-	}
+    private void OnTriggerStay(Collider other)
+    {
+        if (!other.CompareTag("Player"))
+        {
+            return;
+        }
 
-	private void OnTriggerExit(Collider other)
+        // Never show interact text during dialogue.
+        if (!CanStartDialogue())
+        {
+            HideInteractText();
+            return;
+        }
+
+        if (playerInRange && interactTextInstance != null)
+        {
+            if (iconObject != null)
+            {
+                UpdateSprite(iconObject, interactActionName);
+            }
+
+            PositionAndRotateInteractText(player, smooth: true);
+
+            interactTextInstance.SetActive(true);
+        }
+    }
+
+    private void OnTriggerExit(Collider other)
 	{
 		if (other.CompareTag("Player"))
 		{
@@ -304,7 +321,12 @@ public class NPCDialogue : MonoBehaviour
 
 	private void Update()
 	{
-		GameObject gameObject = GameObject.FindGameObjectWithTag("PlayerCamera");
+        if (!CanStartDialogue())
+        {
+            HideInteractText();
+            return;
+        }
+        GameObject gameObject = GameObject.FindGameObjectWithTag("PlayerCamera");
 		if (playerInRange && interactTextInstance != null && player != null && gameObject != null)
 		{
 			Vector3 vector = player.position - interactTextInstance.transform.position;
@@ -345,7 +367,28 @@ public class NPCDialogue : MonoBehaviour
 
 	private bool CanStartDialogue()
 	{
-		foreach (string item in requiredBoolKeysTrue)
+        if (DialogueManager.Instance == null ||
+       npcDialogueTree == null)
+        {
+            return false;
+        }
+
+        // Prevent interaction while a dialogue is active
+        // or the dialogue manager is on cooldown.
+        if (DialogueManager.Instance.IsDialogueActive() ||
+            !DialogueManager.Instance.canStartDialogue)
+        {
+            return false;
+        }
+
+        // Prevent interaction with completed dialogue.
+        if (DialogueManager.Instance.GetDialogueProgress(
+            npcDialogueTree.treeID))
+        {
+            return false;
+        }
+
+        foreach (string item in requiredBoolKeysTrue)
 		{
 			if (!BoolManager.Instance.GetBool(item))
 			{
