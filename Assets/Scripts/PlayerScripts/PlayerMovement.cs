@@ -190,35 +190,59 @@ public class PlayerMovement : MonoBehaviour
 		canMove = state;
 	}
 
-	public void PlayLeftFootstepSound()
-	{
-		if (leftFootstepEvents.Length != 0)
-		{
-			Transform obj = base.transform;
-			EventInstance eventInstance = RuntimeManager.CreateInstance(leftFootstepEvents[leftFootstepIndex]);
-			Vector3 pos = obj.position + new Vector3(0f, 0f, 0.3f);
-			eventInstance.set3DAttributes(pos.To3DAttributes());
-			eventInstance.start();
-			eventInstance.release();
-			leftFootstepIndex = (leftFootstepIndex + 1) % leftFootstepEvents.Length;
-		}
-	}
+    public void PlayLeftFootstepSound()
+    {
+        // Play the next QTE sound if a QTE sequence is active.
+        if (QTEManager.Instance != null &&
+            QTEManager.Instance.TryPlayQTEAnimationSound(gameObject))
+        {
+            return;
+        }
 
-	public void PlayRightFootstepSound()
-	{
-		if (rightFootstepEvents.Length != 0)
-		{
-			Transform obj = base.transform;
-			EventInstance eventInstance = RuntimeManager.CreateInstance(rightFootstepEvents[rightFootstepIndex]);
-			Vector3 pos = obj.position + new Vector3(0f, 0f, 0.3f);
-			eventInstance.set3DAttributes(pos.To3DAttributes());
-			eventInstance.start();
-			eventInstance.release();
-			rightFootstepIndex = (rightFootstepIndex + 1) % rightFootstepEvents.Length;
-		}
-	}
+        // Play the normal left footstep sound.
+        if (leftFootstepEvents != null && leftFootstepEvents.Length != 0)
+        {
+            EventInstance eventInstance =
+                RuntimeManager.CreateInstance(leftFootstepEvents[leftFootstepIndex]);
 
-	public void binocularZoom()
+            Vector3 pos = transform.position + new Vector3(0f, 0f, 0.3f);
+
+            eventInstance.set3DAttributes(pos.To3DAttributes());
+            eventInstance.start();
+            eventInstance.release();
+
+            leftFootstepIndex =
+                (leftFootstepIndex + 1) % leftFootstepEvents.Length;
+        }
+    }
+
+    public void PlayRightFootstepSound()
+    {
+        // Play the next QTE sound if a QTE sequence is active.
+        if (QTEManager.Instance != null &&
+            QTEManager.Instance.TryPlayQTEAnimationSound(gameObject))
+        {
+            return;
+        }
+
+        // Play the normal right footstep sound.
+        if (rightFootstepEvents != null && rightFootstepEvents.Length != 0)
+        {
+            EventInstance eventInstance =
+                RuntimeManager.CreateInstance(rightFootstepEvents[rightFootstepIndex]);
+
+            Vector3 pos = transform.position + new Vector3(0f, 0f, 0.3f);
+
+            eventInstance.set3DAttributes(pos.To3DAttributes());
+            eventInstance.start();
+            eventInstance.release();
+
+            rightFootstepIndex =
+                (rightFootstepIndex + 1) % rightFootstepEvents.Length;
+        }
+    }
+
+    public void binocularZoom()
 	{
 		if (Input.GetKey(KeyCode.Z))
 		{
