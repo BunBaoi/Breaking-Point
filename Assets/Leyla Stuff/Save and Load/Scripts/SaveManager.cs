@@ -24,7 +24,10 @@ public class SaveManager : MonoBehaviour
 	[SerializeField]
 	private float rotationSpeed = 100f;
 
-	private void Awake()
+    private bool loadInProgress;
+    public bool IsLoadingGame => loadInProgress;
+
+    private void Awake()
 	{
 		if (Instance == null)
 		{
@@ -208,7 +211,8 @@ public class SaveManager : MonoBehaviour
 
 	public void LoadGame()
 	{
-		if (!File.Exists(savePath))
+        loadInProgress = true;
+        if (!File.Exists(savePath))
 		{
 			Debug.LogWarning("No save file found!");
 			return;
@@ -228,7 +232,23 @@ public class SaveManager : MonoBehaviour
 		{
 			GameOverMenu.Instance.HideGameOverPanel();
 		}
-		AsyncOperation asyncLoad = SceneManager.LoadSceneAsync(data.sceneName);
+        // FIRST: Cancel all existing dialogue activity.
+        if (DialogueManager.Instance != null)
+        {
+            DialogueManager.Instance.CancelDialogue();
+            DialogueManager.Instance.ClearDialogueProgress();
+        }
+
+        // SECOND: Restore the initial dialogue UI.
+        if (GameManager.Instance != null)
+        {
+            GameManager.Instance.RestoreInitialUIState();
+        }
+
+        // Wait for dynamically generated UI to be destroyed.
+        yield return null;
+
+        AsyncOperation asyncLoad = SceneManager.LoadSceneAsync(data.sceneName);
 		yield return new WaitUntil(() => asyncLoad.isDone);
 		yield return null;
 		GameObject gameObject = GameObject.FindGameObjectWithTag("Player");
@@ -244,7 +264,7 @@ public class SaveManager : MonoBehaviour
 		}
 		BoolManager.Instance.ClearAllBools();
 		PageTracker.Instance.ClearPages();
-		DialogueManager.Instance.ClearDialogueProgress();
+		// DialogueManager.Instance.ClearDialogueProgress();
 		InventoryManager.Instance.ClearInventory();
 		yield return null;
 		foreach (BoolState boolState in data.boolStates)
@@ -342,6 +362,7 @@ public class SaveManager : MonoBehaviour
 		InventoryManager.Instance.LoadInventory(data.inventoryItems);
 		PlayerStats.Instance.IsAlive = true;
 		StartCoroutine(FadeFromBlack(2f));
-		Debug.Log("Game loaded.");
+        loadInProgress = false;
+        Debug.Log("Game loaded.");
 	}
 }

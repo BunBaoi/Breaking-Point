@@ -55,11 +55,25 @@ public class QTEManager : MonoBehaviour
     private Transform targetLocation;
     private QTETrigger nextQTETrigger;
 
+    private bool failureInProgress;
+
+    private HashSet<QTETrigger> activeChainTriggers =
+        new HashSet<QTETrigger>();
+
+    // No SaveManager dependency. Death and paused gameplay block new QTEs.
+    public bool CanStartQTE =>
+        isActiveAndEnabled &&
+        !failureInProgress &&
+        Time.timeScale > 0f &&
+        PlayerStats.Instance != null &&
+        PlayerStats.Instance.IsAlive;
+
     private enum QTEInputResult
     {
         None,
         Correct,
-        Wrong
+        Wrong,
+        TimedOut
     }
 
     private QTEInputResult pendingInput;
@@ -87,17 +101,15 @@ public class QTEManager : MonoBehaviour
     private void OnDisable()
     {
         InputSystem.onEvent -= OnInputEvent;
+        bool wasActive = qteSequenceActive;
+        PlayerMovement movement = playerMovement;
+        CancelQTE();
 
-        StopAllCoroutines();
-
-        if (qteSequenceActive && playerMovement != null)
+        if (wasActive && movement != null &&
+            PlayerStats.Instance != null && PlayerStats.Instance.IsAlive)
         {
-            playerMovement.SetAnimationSpeedOverride(false);
-            playerMovement.SetMovementState(true);
+            movement.SetMovementState(true);
         }
-
-        ClearPrompt();
-        qteSequenceActive = false;
     }
 
     private void OnDestroy()
@@ -155,9 +167,10 @@ public class QTEManager : MonoBehaviour
     InputEventPtr eventPtr,
     InputDevice device)
     {
-        if (!qteActive ||
+        if (!qteActive || !CanStartQTE ||
             string.IsNullOrEmpty(expectedBindingPath) ||
-            pendingInput == QTEInputResult.Wrong)
+            pendingInput == QTEInputResult.Wrong ||
+            pendingInput == QTEInputResult.TimedOut)
         {
             return;
         }
@@ -210,7 +223,15 @@ public class QTEManager : MonoBehaviour
 
     private void Update()
     {
-        if (!qteActive)
+        // Also cancel if the player dies for another reason mid-sequence.
+        if (qteSequenceActive &&
+            (PlayerStats.Instance == null || !PlayerStats.Instance.IsAlive))
+        {
+            CancelQTE();
+            return;
+        }
+
+        if (!qteActive || !CanStartQTE)
         {
             return;
         }
@@ -220,6 +241,10 @@ public class QTEManager : MonoBehaviour
             Debug.Log("Wrong button pressed: " + wrongButtonName);
             FailQTE();
         }
+        else if (pendingInput == QTEInputResult.TimedOut)
+        {
+            FailQTE();
+        }
         else if (pendingInput == QTEInputResult.Correct)
         {
             SucceedQTE();
@@ -227,9 +252,15 @@ public class QTEManager : MonoBehaviour
     }
 
     public void StartQTE(
-        Transform destination,
-        QTETrigger nextTrigger = null)
+    Transform destination,
+    QTETrigger nextTrigger = null,
+    QTETrigger sourceTrigger = null)
     {
+        if (!CanStartQTE || qteActive)
+        {
+            return;
+        }
+
         GameObject player = GameObject.FindGameObjectWithTag("Player");
 
         if (player != null)
@@ -237,11 +268,18 @@ public class QTEManager : MonoBehaviour
             playerMovement = player.GetComponent<PlayerMovement>();
         }
 
-        // Reset the audio sequence only when starting a new chain.
+        // Start a completely new QTE sequence.
         if (!qteSequenceActive)
         {
+            activeChainTriggers.Clear();
+
             qteSoundIndex = 0;
             qteSequenceActive = true;
+        }
+
+        if (sourceTrigger != null)
+        {
+            activeChainTriggers.Add(sourceTrigger);
         }
 
         targetLocation = destination;
@@ -249,6 +287,8 @@ public class QTEManager : MonoBehaviour
 
         if (nextQTETrigger != null)
         {
+            activeChainTriggers.Add(nextQTETrigger);
+
             nextQTETrigger.DisableAutoTrigger();
         }
 
@@ -259,16 +299,18 @@ public class QTEManager : MonoBehaviour
 
         ClearPrompt();
 
-        qteRoutine = StartCoroutine(QTERoutine());
+        Coroutine routine = StartCoroutine(QTERoutine());
+        qteRoutine = qteActive ? routine : null;
     }
 
     private IEnumerator QTERoutine()
     {
-        if (inputActions == null || qteActionNames.Count == 0)
+        if (inputActions == null || qteActionNames == null ||
+            qteActionNames.Count == 0 || qteIconPrefab == null ||
+            iconSpawnPoint == null || qteTimeLimit <= 0f)
         {
             Debug.LogError("QTE input actions are not configured.");
-            nextQTETrigger = null;
-            EndQTE();
+            AbortQTE();
             yield break;
         }
 
@@ -284,8 +326,7 @@ public class QTEManager : MonoBehaviour
                 "Input Action '" + currentActionName + "' not found!"
             );
 
-            nextQTETrigger = null;
-            EndQTE();
+            AbortQTE();
             yield break;
         }
 
@@ -302,8 +343,7 @@ public class QTEManager : MonoBehaviour
         {
             Debug.LogError("QTE binding could not be found.");
 
-            nextQTETrigger = null;
-            EndQTE();
+            AbortQTE();
             yield break;
         }
 
@@ -359,7 +399,12 @@ public class QTEManager : MonoBehaviour
             yield return null;
         }
 
-        FailQTE();
+        // Let Update handle failure, outside the countdown coroutine.
+        qteRoutine = null;
+        if (qteActive && pendingInput == QTEInputResult.None)
+        {
+            pendingInput = QTEInputResult.TimedOut;
+        }
     }
 
     private void SucceedQTE()
@@ -370,6 +415,12 @@ public class QTEManager : MonoBehaviour
         }
 
         Debug.Log("QTE SUCCESS!");
+
+        if (qteRoutine != null)
+        {
+            StopCoroutine(qteRoutine);
+            qteRoutine = null;
+        }
 
         ClearPrompt();
 
@@ -388,8 +439,7 @@ public class QTEManager : MonoBehaviour
 
         if (player == null || targetLocation == null)
         {
-            nextQTETrigger = null;
-            EndQTE();
+            AbortQTE();
             yield break;
         }
 
@@ -421,32 +471,99 @@ public class QTEManager : MonoBehaviour
         {
             yield return new WaitForSeconds(0.2f);
 
-            if (qteSequenceActive)
+            if (qteSequenceActive &&
+                (nextTrigger == null || !nextTrigger.TryTriggerManually()))
             {
-                nextTrigger.TriggerManually();
+                AbortQTE();
             }
         }
     }
 
     private void FailQTE()
     {
-        if (!qteActive)
+        if (!qteActive || failureInProgress)
         {
             return;
         }
 
-        Debug.Log("QTE FAILED! Player dies.");
+        failureInProgress = true;
 
-        // End the sequence without restoring player movement.
-        EndQTE(true);
-
-        if (PlayerStats.Instance != null)
+        try
         {
-            PlayerStats.Instance.PlayerDeath();
+            Debug.Log("QTE FAILED! Player dies.");
+
+            // Finish all QTE cleanup and reset the unfinished chain
+            // BEFORE PlayerDeath opens the game-over menu.
+            CancelQTE();
+
+            if (PlayerStats.Instance != null && PlayerStats.Instance.IsAlive)
+            {
+                PlayerStats.Instance.PlayerDeath();
+            }
         }
-        else
+        finally
         {
-            Debug.LogError("PlayerStats instance could not be found.");
+            failureInProgress = false;
+        }
+    }
+
+    public void CancelQTE()
+    {
+        bool wasActive = qteSequenceActive || qteActive;
+
+        // Stop countdown, movement and delayed starts of chained QTEs.
+        StopAllCoroutines();
+        qteRoutine = null;
+
+        ClearPrompt();
+        qteSequenceActive = false;
+        currentActionName = null;
+        wrongButtonName = null;
+        targetLocation = null;
+        nextQTETrigger = null;
+        qteSoundIndex = 0;
+
+        // Only the unfinished chain is tracked here.
+        // Completed, unrelated QTE sequences are not reset.
+        foreach (QTETrigger trigger in activeChainTriggers)
+        {
+            if (trigger != null)
+            {
+                trigger.ResetTrigger();
+            }
+        }
+
+        activeChainTriggers.Clear();
+
+        // Do not re-enable movement while the player is dying.
+        if (playerMovement != null && wasActive)
+        {
+            playerMovement.SetAnimationSpeedOverride(false);
+        }
+
+        playerMovement = null;
+
+        if (wasActive)
+        {
+            Debug.Log("QTE sequence cancelled and unfinished triggers reset.");
+        }
+    }
+
+    // Optional compatibility for any old checkpoint calls.
+    // Failure now resets the chain immediately, so there is nothing to do.
+    public void ResetQTEAfterCheckpoint()
+    {
+    }
+
+    private void AbortQTE()
+    {
+        PlayerMovement movement = playerMovement;
+        CancelQTE();
+
+        if (movement != null &&
+            PlayerStats.Instance != null && PlayerStats.Instance.IsAlive)
+        {
+            movement.SetMovementState(true);
         }
     }
 
@@ -458,6 +575,7 @@ public class QTEManager : MonoBehaviour
 
         if (currentIcon != null)
         {
+            currentIcon.SetActive(false);
             Destroy(currentIcon);
             currentIcon = null;
         }
@@ -465,25 +583,33 @@ public class QTEManager : MonoBehaviour
         fillImage = null;
     }
 
-    private void EndQTE(bool failed = false)
+    private void EndQTE()
     {
         ClearPrompt();
 
         if (playerMovement != null)
         {
             playerMovement.SetAnimationSpeedOverride(false);
-
-            if (!failed && nextQTETrigger == null)
-            {
-                playerMovement.SetMovementState(true);
-            }
         }
 
-        // Keep the sequence active between chained QTEs.
-        if (failed || nextQTETrigger == null)
+        // Keep tracking the chain until its FINAL step succeeds.
+        if (nextQTETrigger != null)
         {
-            qteSequenceActive = false;
+            return;
         }
+
+        qteSequenceActive = false;
+        activeChainTriggers.Clear();
+        qteSoundIndex = 0;
+        targetLocation = null;
+        currentActionName = null;
+
+        if (playerMovement != null)
+        {
+            playerMovement.SetMovementState(true);
+        }
+
+        playerMovement = null;
     }
 
     // Called from the player's existing animation sound event.

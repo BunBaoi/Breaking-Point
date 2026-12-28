@@ -63,7 +63,7 @@ public class GameOverMenu : MonoBehaviour
 
 	public void LoadLastCheckpoint()
 	{
-		GameObject gameObject = GameObject.FindGameObjectWithTag("PlayerCamera");
+            GameObject gameObject = GameObject.FindGameObjectWithTag("PlayerCamera");
 		if (gameObject != null)
 		{
 			cameraController = gameObject.GetComponent<CameraController>();
@@ -95,7 +95,16 @@ public class GameOverMenu : MonoBehaviour
 			{
 				inventoryManager.enabled = false;
 			}
-		}
+            if (GameManager.Instance != null)
+            {
+                // GameManager.Instance.RestoreInitialUIState();
+            }
+            if (DialogueManager.Instance != null)
+            {
+               // DialogueManager.Instance.CancelDialogue();
+                // DialogueManager.Instance.ClearDialogueProgress();
+            }
+        }
 	}
 
 	public void HideGameOver()

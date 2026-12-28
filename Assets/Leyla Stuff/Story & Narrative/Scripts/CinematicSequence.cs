@@ -571,9 +571,9 @@ public class CinematicSequence : MonoBehaviour
 			dayNightCycle.StartTime();
 		}
 		SettingsManager.Instance.SetCinematicActive(isActive: false);
-		SaveManager.Instance.SaveGame();
 		canvas.gameObject.SetActive(value: false);
 		IsCinematicActive = false;
 		OnCinematicFinished?.Invoke();
-	}
+        SaveManager.Instance.SaveGame();
+    }
 }

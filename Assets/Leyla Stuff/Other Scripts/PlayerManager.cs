@@ -49,7 +49,10 @@ public class PlayerManager : MonoBehaviour
 		{
 			Object.DontDestroyOnLoad(playerInstance);
 		}
-		PlayerStats.Instance.ResetCampStatus();
+		if (PlayerStats.Instance != null)
+		{
+			PlayerStats.Instance.ResetCampStatus();
+		}
 	}
 
 	public void TeleportToScene(string sceneName, string targetTag)

@@ -11425,6 +11425,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   inputActions: {fileID: -944628639613478452, guid: 5ec57af691e024f5495721c1aec07891, type: 3}
+  ignoredActionMapName: Player Movement
   qteActionNames:
   - QTEButton1
   - QTEButton2
@@ -16657,7 +16658,8 @@ MonoBehaviour:
   cameraRemovalDelay: 0.5
   requiredBoolKeysTrue:
   - StartedNewGame
-  requiredBoolKeysFalse: []
+  requiredBoolKeysFalse:
+  - Chapter1CinematicTriggered
   eventIdsDelay: 0.5
   inventoryManager: {fileID: 0}
   inventoryCanvas: {fileID: 0}
@@ -26710,16 +26712,16 @@ MonoBehaviour:
   m_OnClick:
     m_PersistentCalls:
       m_Calls:
-      - m_Target: {fileID: 8819692915583290273}
-        m_TargetAssemblyTypeName: QuitButton, Assembly-CSharp
-        m_MethodName: QuitGame
-        m_Mode: 1
+      - m_Target: {fileID: 9010066757136208687}
+        m_TargetAssemblyTypeName: SceneTransitionController, Assembly-CSharp
+        m_MethodName: StartTransition
+        m_Mode: 5
         m_Arguments:
           m_ObjectArgument: {fileID: 0}
           m_ObjectArgumentAssemblyTypeName: UnityEngine.Object, UnityEngine
           m_IntArgument: 0
           m_FloatArgument: 0
-          m_StringArgument: 
+          m_StringArgument: MainMenu
           m_BoolArgument: 0
         m_CallState: 2
 --- !u!114 &8819692915583290273
@@ -27399,6 +27401,8 @@ MonoBehaviour:
   loadPanel: {fileID: 8333186638100848160}
   loadImage: {fileID: 5412400691705451663}
   rotationSpeed: 100
+  uiRootsToReset:
+  - {fileID: 9132655951801294465}
 --- !u!114 &2418968050389535822
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -33269,6 +33273,10 @@ PrefabInstance:
     - target: {fileID: 5094371190814861541, guid: 059900d7c5a5b492087bfb6603e66ed9, type: 3}
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 5123990375986266323, guid: 059900d7c5a5b492087bfb6603e66ed9, type: 3}
+      propertyPath: m_ConstrainProportionsScale
+      value: 1
       objectReference: {fileID: 0}
     - target: {fileID: 7232163938199393638, guid: 059900d7c5a5b492087bfb6603e66ed9, type: 3}
       propertyPath: m_MatchWidthOrHeight

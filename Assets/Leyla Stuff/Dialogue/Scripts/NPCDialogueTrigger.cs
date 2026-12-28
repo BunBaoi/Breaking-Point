@@ -59,7 +59,20 @@ public class NPCDialogueTrigger : MonoBehaviour
 
 	private bool CanStartDialogue()
 	{
-		if (!DialogueManager.Instance.canStartDialogue)
+        // Do not trigger dialogue while loading a checkpoint.
+        if (SaveManager.Instance != null &&
+            SaveManager.Instance.IsLoadingGame)
+        {
+            return false;
+        }
+
+        // Do not trigger dialogue while the player is dead.
+        if (PlayerStats.Instance == null ||
+            !PlayerStats.Instance.IsAlive)
+        {
+            return false;
+        }
+        if (!DialogueManager.Instance.canStartDialogue)
 		{
 			return false;
 		}
