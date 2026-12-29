@@ -663,6 +663,7 @@ public class DialogueManager : MonoBehaviour
 
     public void StartDialogue(DialogueTree dialogueTree)
     {
+        DebugHandReferences();
         if (isDialogueActive || dialogueTree == null ||
             dialogueTree.dialogueNodes == null || dialogueTree.dialogueNodes.Count == 0 ||
             string.IsNullOrEmpty(dialogueTree.treeID))
@@ -1436,6 +1437,43 @@ public class DialogueManager : MonoBehaviour
         }
         Object.Destroy(activeNPCBubble);
         activeNPCBubble = null;
+    }
+    public void DebugHandReferences()
+    {
+        if (playerHands == null)
+        {
+            Debug.LogWarning("[Dialogue] Player Hands array is null.");
+            return;
+        }
+
+        for (int i = 0; i < playerHands.Length; i++)
+        {
+            GameObject hand = playerHands[i];
+
+            if (hand == null)
+            {
+                bool wasDestroyed =
+                    !object.ReferenceEquals(hand, null);
+
+                Debug.LogWarning(
+                    "[Dialogue] Hand " + i +
+                    (wasDestroyed
+                        ? " is a DESTROYED REFERENCE!"
+                        : " is NULL!")
+                );
+
+                continue;
+            }
+
+            Debug.Log(
+                "[Dialogue] Hand " + i +
+                " | Name: " + hand.name +
+                " | ID: " + hand.GetInstanceID() +
+                " | Root: " + hand.transform.root.name +
+                " | Root ID: " + hand.transform.root.GetInstanceID() +
+                " | Active: " + hand.activeInHierarchy
+            );
+        }
     }
 }
 

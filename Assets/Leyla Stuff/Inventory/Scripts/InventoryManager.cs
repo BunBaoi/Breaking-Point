@@ -128,7 +128,14 @@ public class InventoryManager : MonoBehaviour
 		UpdateSlotImageForAllSlots(selectedSlotIndex);
 	}
 
-	public void SaveInventory()
+    public void SetInventoryActive(bool isActive)
+    {
+        if (PlayerStats.Instance != null)
+        {
+            PlayerStats.Instance.SetInventoryAndHandsActive(isActive);
+        }
+    }
+    public void SaveInventory()
 	{
 		for (int i = 0; i < slots.Count; i++)
 		{

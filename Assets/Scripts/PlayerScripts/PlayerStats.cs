@@ -113,6 +113,7 @@ public class PlayerStats : MonoBehaviour
 
     [Header("Player Status")]
     public bool IsAlive = true;
+    public bool IsInCamp => isInCamp;
 
     [SerializeField]
     private bool isInCamp;
@@ -234,6 +235,43 @@ public class PlayerStats : MonoBehaviour
         StopOxygenSound();
 
         Debug.Log("Camp and drain zone status reset after teleport.");
+    }
+
+    public void SetInventoryAndHandsActive(bool isActive)
+    {
+        if (inventoryManager != null)
+        {
+            inventoryManager.enabled = isActive;
+
+            Debug.Log("[Restore] Inventory Manager Enabled: " +
+                      inventoryManager.enabled);
+        }
+
+        if (inventoryCanvas != null)
+        {
+            inventoryCanvas.gameObject.SetActive(isActive);
+
+            Debug.Log("[Restore] Inventory Canvas Active: " +
+                      inventoryCanvas.gameObject.activeInHierarchy);
+        }
+
+        if (playerHands != null)
+        {
+            foreach (GameObject hand in playerHands)
+            {
+                if (hand != null)
+                {
+                    hand.SetActive(isActive);
+
+                    Debug.Log("[Restore] " + hand.name +
+                              " Active: " + hand.activeInHierarchy);
+                }
+                else
+                {
+                    Debug.LogWarning("[Restore] Missing hand reference!");
+                }
+            }
+        }
     }
 
     public void FadeIn()

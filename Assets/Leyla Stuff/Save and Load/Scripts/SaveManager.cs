@@ -438,12 +438,41 @@ public class SaveManager : MonoBehaviour
         RemovePhillipIfRequired();
 
         PlayerStats.Instance.IsAlive = true;
+        PlayerStats.Instance.SetInventoryAndHandsActive(true);
+        GameObject player = GameObject.FindGameObjectWithTag("Player");
+
+        if (player != null)
+        {
+            InventoryManager inventory =
+                player.GetComponent<InventoryManager>();
+
+            if (inventory != null)
+            {
+                inventory.enabled = true;
+            }
+
+            Transform inventoryCanvas =
+                player.transform.Find("Inventory Canvas");
+
+            if (inventoryCanvas != null)
+            {
+                inventoryCanvas.gameObject.SetActive(true);
+
+                Debug.Log("[Checkpoint] Inventory Canvas reactivated.");
+            }
+        }
         if (DialogueManager.Instance != null)
         {
             DialogueManager.Instance.SetBackgroundPanelActive(false);
         }
         StartCoroutine(FadeFromBlack(2f));
         loadInProgress = false;
+        if (GameOverMenu.Instance != null)
+        {
+            GameOverMenu.Instance.LogCheckpointState(
+                "After Checkpoint Fully Loaded"
+            );
+        }
         Debug.Log("Game loaded.");
     }
 

@@ -433,51 +433,128 @@ public class CinematicSequence : MonoBehaviour
 
     private bool IsOverlapping(Vector2 position, Vector2 size)
     {
+        // Remove references to destroyed text objects.
+        activeRandomTexts.RemoveAll(text => text == null);
+
         Rect rect = new Rect(position, size);
+
         foreach (RectTransform activeRandomText in activeRandomTexts)
         {
-            Rect other = new Rect(activeRandomText.anchoredPosition, activeRandomText.sizeDelta);
+            Rect other = new Rect(
+                activeRandomText.anchoredPosition,
+                activeRandomText.sizeDelta
+            );
+
             if (rect.Overlaps(other))
             {
                 return true;
             }
         }
+
         return false;
     }
 
-    private IEnumerator HideRandomTextAfterDelay(GameObject randomTextObject, float duration)
+    private IEnumerator HideRandomTextAfterDelay(
+    GameObject randomTextObject, float duration)
     {
         yield return new WaitForSeconds(duration);
-        TMP_Text component = randomTextObject.GetComponent<TMP_Text>();
-        StartCoroutine(FadeText(component, 1f, 0f));
-        activeRandomTexts.Remove(randomTextObject.GetComponent<RectTransform>());
-        UnityEngine.Object.Destroy(randomTextObject, 1f);
+
+        // The object may have already been destroyed.
+        if (randomTextObject == null)
+        {
+            activeRandomTexts.RemoveAll(text => text == null);
+            yield break;
+        }
+
+        RectTransform rectTransform =
+            randomTextObject.GetComponent<RectTransform>();
+
+        // If it has already been removed, another function
+        // is responsible for hiding and destroying it.
+        if (!activeRandomTexts.Remove(rectTransform))
+        {
+            yield break;
+        }
+
+        TMP_Text text = randomTextObject.GetComponent<TMP_Text>();
+
+        if (text != null)
+        {
+            StartCoroutine(FadeText(text, 1f, 0f));
+        }
+
+        Destroy(randomTextObject, 1f);
     }
 
     private void HideRandomText()
     {
-        foreach (Transform item in canvas.transform)
+        foreach (RectTransform randomText in activeRandomTexts)
         {
-            if (item.CompareTag("RandomText"))
+            if (randomText == null)
             {
-                StartCoroutine(FadeText(item.GetComponent<TMP_Text>(), 1f, 0f));
-                UnityEngine.Object.Destroy(item.gameObject, 1f);
+                continue;
             }
+
+            TMP_Text text = randomText.GetComponent<TMP_Text>();
+
+            if (text != null)
+            {
+                StartCoroutine(FadeText(text, 1f, 0f));
+            }
+
+            Destroy(randomText.gameObject, 1f);
         }
+
+        // Discard all previous text references.
+        activeRandomTexts.Clear();
     }
 
-    private IEnumerator FadeText(TMP_Text text, float duration, float targetAlpha)
+    private IEnumerator FadeText(
+    TMP_Text text, float duration, float targetAlpha)
     {
+        if (text == null)
+        {
+            yield break;
+        }
+
         float startAlpha = text.color.a;
         float elapsedTime = 0f;
+
         while (elapsedTime < duration)
         {
+            // Stop if the text was destroyed during the fade.
+            if (text == null)
+            {
+                yield break;
+            }
+
             elapsedTime += Time.deltaTime;
-            float a = Mathf.Lerp(startAlpha, targetAlpha, elapsedTime / duration);
-            text.color = new Color(text.color.r, text.color.g, text.color.b, a);
+
+            float alpha = Mathf.Lerp(
+                startAlpha,
+                targetAlpha,
+                elapsedTime / duration
+            );
+
+            text.color = new Color(
+                text.color.r,
+                text.color.g,
+                text.color.b,
+                alpha
+            );
+
             yield return null;
         }
-        text.color = new Color(text.color.r, text.color.g, text.color.b, targetAlpha);
+
+        if (text != null)
+        {
+            text.color = new Color(
+                text.color.r,
+                text.color.g,
+                text.color.b,
+                targetAlpha
+            );
+        }
     }
 
     private IEnumerator FadeCanvasGroup(CanvasGroup canvasGroup, float duration, float targetAlpha)
