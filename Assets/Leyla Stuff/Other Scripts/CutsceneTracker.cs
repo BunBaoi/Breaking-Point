@@ -29,4 +29,12 @@ public class CutsceneTracker : MonoBehaviour
 	{
 		return completedCutscenes.Contains(id);
 	}
+
+    public void ClearCompletedCutscenes()
+    {
+        completedCutscenes.Clear();
+
+        Debug.Log("All completed cutscene progress cleared.");
+    }
+
 }

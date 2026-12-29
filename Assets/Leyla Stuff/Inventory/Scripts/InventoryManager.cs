@@ -57,10 +57,15 @@ public class InventoryManager : MonoBehaviour
 	[SerializeField]
 	private string slotActionsName = "Slot";
 
-	[SerializeField]
-	private float scrollCooldown;
+    [Header("Inventory Scroll Settings")]
 
-	private float lastScrollTime;
+    [SerializeField, Min(0f)]
+    private float scrollCooldown = 0.1f;
+
+    [SerializeField, Min(0f)]
+    private float controllerScrollCooldown = 0.25f;
+
+    private float lastScrollTime = float.NegativeInfinity;
 
 	private InputAction scrollAction;
 
@@ -189,38 +194,59 @@ public class InventoryManager : MonoBehaviour
 		return ItemDatabase.Instance.GetItemByName(itemName);
 	}
 
-	private void Update()
-	{
-		if (dropAction.triggered)
-		{
-			DropItem();
-		}
-		float num = scrollAction.ReadValue<float>();
-		if (Time.time - lastScrollTime >= scrollCooldown)
-		{
-			if (num > 0f)
-			{
-				ScrollInventory(-1);
-			}
-			else if (num < 0f)
-			{
-				ScrollInventory(1);
-			}
-			lastScrollTime = Time.time;
-		}
-		for (int i = 0; i < slotActions.Count; i++)
-		{
-			if (slotActions[i].triggered)
-			{
-				int previousIndex = selectedSlotIndex;
-				SelectSlot(i, previousIndex);
-				UpdateSlotImageForAllSlots(i);
-				break;
-			}
-		}
-	}
+    private void Update()
+    {
+        if (dropAction != null && dropAction.triggered)
+        {
+            DropItem();
+        }
 
-	private void UpdateSlotImageForAllSlots(int selectedSlotIndex)
+        // Select the appropriate cooldown for the current device.
+        bool isUsingController =
+            KeyBindingManager.Instance != null &&
+            KeyBindingManager.Instance.IsUsingController();
+
+        float currentScrollCooldown = isUsingController
+            ? controllerScrollCooldown
+            : scrollCooldown;
+
+        // Handle inventory scrolling.
+        if (scrollAction != null)
+        {
+            float scrollValue = scrollAction.ReadValue<float>();
+
+            if (scrollValue != 0f &&
+                Time.time - lastScrollTime >= currentScrollCooldown)
+            {
+                if (scrollValue > 0f)
+                {
+                    ScrollInventory(-1);
+                }
+                else
+                {
+                    ScrollInventory(1);
+                }
+
+                lastScrollTime = Time.time;
+            }
+        }
+
+        // Handle direct inventory slot selection.
+        for (int i = 0; i < slotActions.Count; i++)
+        {
+            if (slotActions[i].triggered)
+            {
+                int previousIndex = selectedSlotIndex;
+
+                SelectSlot(i, previousIndex);
+                UpdateSlotImageForAllSlots(i);
+
+                break;
+            }
+        }
+    }
+
+    private void UpdateSlotImageForAllSlots(int selectedSlotIndex)
 	{
 		for (int i = 0; i < slots.Count; i++)
 		{

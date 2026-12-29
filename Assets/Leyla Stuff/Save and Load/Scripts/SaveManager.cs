@@ -237,12 +237,18 @@ public class SaveManager : MonoBehaviour
         {
             DialogueManager.Instance.CancelDialogue();
             DialogueManager.Instance.ClearDialogueProgress();
+            DialogueManager.Instance.SetBackgroundPanelActive(false);
         }
 
         // SECOND: Restore the initial dialogue UI.
         if (GameManager.Instance != null)
         {
             GameManager.Instance.RestoreInitialUIState();
+        }
+
+        if (CutsceneTracker.Instance != null)
+        {
+            CutsceneTracker.Instance.ClearCompletedCutscenes();
         }
 
         // Wait for dynamically generated UI to be destroyed.
@@ -361,7 +367,11 @@ public class SaveManager : MonoBehaviour
 		TipManager.Instance.SetShownTipIDs(data.shownTipIDs);
 		InventoryManager.Instance.LoadInventory(data.inventoryItems);
 		PlayerStats.Instance.IsAlive = true;
-		StartCoroutine(FadeFromBlack(2f));
+        if (DialogueManager.Instance != null)
+        {
+            DialogueManager.Instance.SetBackgroundPanelActive(false);
+        }
+        StartCoroutine(FadeFromBlack(2f));
         loadInProgress = false;
         Debug.Log("Game loaded.");
 	}

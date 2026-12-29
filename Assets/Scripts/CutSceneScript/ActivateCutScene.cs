@@ -76,7 +76,7 @@ public class ActivateCutScene : MonoBehaviour
 			DialogueManager.Instance.SetInventoryActive(isActive: false);
 			playableDirector.stopped += OnCutsceneFinished;
 			GetComponent<BoxCollider>().enabled = false;
-			new Ray(Camera.main.transform.position, Camera.main.transform.forward);
+			// new Ray(Camera.main.transform.position, Camera.main.transform.forward);
 		}
 	}
 

@@ -4717,7 +4717,8 @@ MonoBehaviour:
   scrollActionName: Inventory Scroll
   dropActionName: Drop
   slotActionsName: Slot
-  scrollCooldown: 0
+  scrollCooldown: 0.01
+  controllerScrollCooldown: 0.2
 --- !u!114 &8327641543301015105
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -11472,7 +11473,7 @@ MonoBehaviour:
   m_HandleRect: {fileID: 598835064849473387}
   m_Direction: 0
   m_Value: 0
-  m_Size: 0.9
+  m_Size: 0.8999999
   m_NumberOfSteps: 0
   m_OnValueChanged:
     m_PersistentCalls:
@@ -16952,7 +16953,7 @@ MonoBehaviour:
   m_TargetGraphic: {fileID: 8870159427493421884}
   m_HandleRect: {fileID: 8513233845088302689}
   m_Direction: 2
-  m_Value: 0
+  m_Value: 1
   m_Size: 1
   m_NumberOfSteps: 0
   m_OnValueChanged:

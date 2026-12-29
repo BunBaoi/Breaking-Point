@@ -143,7 +143,9 @@ public class ClimbingSystem : MonoBehaviour
 
 	private bool rightSoundPlayed;
 
-	private void Awake()
+    private bool hasInitialized;
+
+    private void Awake()
 	{
 		if (inputActions == null)
 		{
@@ -187,7 +189,10 @@ public class ClimbingSystem : MonoBehaviour
 		leftHandOriginalLocalPos = leftHandTransform.localPosition;
 		rightHandOriginalLocalPos = rightHandTransform.localPosition;
 		FindAndStorePickaxeReferences();
-		SetupInputActions();
+
+        hasInitialized = true;
+
+        SetupInputActions();
 	}
 
 	private void FindAndStorePickaxeReferences()
@@ -229,49 +234,62 @@ public class ClimbingSystem : MonoBehaviour
 		}
 	}
 
-	private void SetupInputActions()
-	{
-		leftGrab = inputActions.FindAction(leftGrabActionName);
-		rightGrab = inputActions.FindAction(rightGrabActionName);
-		if (leftGrab != null)
-		{
-			leftGrab.Enable();
-		}
-		if (rightGrab != null)
-		{
-			rightGrab.Enable();
-		}
-		if (leftGrab != null)
-		{
-			leftGrab.performed += (InputAction.CallbackContext _) =>
-			{
-				AttachIcepick(isLeftHand: true);
-			};
-		}
-		if (rightGrab != null)
-		{
-			rightGrab.performed += (InputAction.CallbackContext _) =>
-			{
-				AttachIcepick(isLeftHand: false);
-			};
-		}
-		if (leftGrab != null)
-		{
-			leftGrab.canceled += (InputAction.CallbackContext _) =>
-			{
-				DetachIcepick(isLeftHand: true);
-			};
-		}
-		if (rightGrab != null)
-		{
-			rightGrab.canceled += (InputAction.CallbackContext _) =>
-			{
-				DetachIcepick(isLeftHand: false);
-			};
-		}
-	}
+    private void OnLeftGrabPerformed(InputAction.CallbackContext context)
+    {
+        AttachIcepick(isLeftHand: true);
+    }
 
-	private void FixedUpdate()
+    private void OnRightGrabPerformed(InputAction.CallbackContext context)
+    {
+        AttachIcepick(isLeftHand: false);
+    }
+
+    private void OnLeftGrabCanceled(InputAction.CallbackContext context)
+    {
+        DetachIcepick(isLeftHand: true);
+    }
+
+    private void OnRightGrabCanceled(InputAction.CallbackContext context)
+    {
+        DetachIcepick(isLeftHand: false);
+    }
+
+    private void SetupInputActions()
+    {
+        if (inputActions == null)
+        {
+            return;
+        }
+
+        leftGrab = inputActions.FindAction(leftGrabActionName);
+        rightGrab = inputActions.FindAction(rightGrabActionName);
+
+        if (leftGrab != null)
+        {
+            // Prevent duplicate subscriptions.
+            leftGrab.performed -= OnLeftGrabPerformed;
+            leftGrab.canceled -= OnLeftGrabCanceled;
+
+            leftGrab.performed += OnLeftGrabPerformed;
+            leftGrab.canceled += OnLeftGrabCanceled;
+
+            leftGrab.Enable();
+        }
+
+        if (rightGrab != null)
+        {
+            // Prevent duplicate subscriptions.
+            rightGrab.performed -= OnRightGrabPerformed;
+            rightGrab.canceled -= OnRightGrabCanceled;
+
+            rightGrab.performed += OnRightGrabPerformed;
+            rightGrab.canceled += OnRightGrabCanceled;
+
+            rightGrab.Enable();
+        }
+    }
+
+    private void FixedUpdate()
 	{
 		if (IsClimbing())
 		{
@@ -571,7 +589,31 @@ public class ClimbingSystem : MonoBehaviour
 
 	private void DetachIcepick(bool isLeftHand)
 	{
-		if (isLeftHand)
+        // Prevent climbing using destroyed or missing references.
+        if (this == null ||
+            !isActiveAndEnabled ||
+            cameraTransform == null ||
+            playerMovement == null ||
+            controller == null)
+        {
+            return;
+        }
+
+        if (playerStats != null && !playerStats.IsAlive)
+        {
+            return;
+        }
+
+        if (isLeftHand && leftHandTransform == null)
+        {
+            return;
+        }
+
+        if (!isLeftHand && rightHandTransform == null)
+        {
+            return;
+        }
+        if (isLeftHand)
 		{
 			leftHandAttached = false;
 			leftHandMoving = false;
@@ -756,38 +798,35 @@ public class ClimbingSystem : MonoBehaviour
 
 	private void OnEnable()
 	{
-		SetupInputActions();
-	}
+        if (hasInitialized)
+        {
+            SetupInputActions();
+        }
+    }
 
-	private void OnDisable()
-	{
-		if (leftHandAttached || rightHandAttached)
-		{
-			DetachAllIcepicks();
-		}
-		if (leftGrab != null)
-		{
-			leftGrab.Disable();
-			leftGrab.performed -= (InputAction.CallbackContext _) =>
-			{
-				AttachIcepick(isLeftHand: true);
-			};
-			leftGrab.canceled -= (InputAction.CallbackContext _) =>
-			{
-				DetachIcepick(isLeftHand: true);
-			};
-		}
-		if (rightGrab != null)
-		{
-			rightGrab.Disable();
-			rightGrab.performed -= (InputAction.CallbackContext _) =>
-			{
-				AttachIcepick(isLeftHand: false);
-			};
-			rightGrab.canceled -= (InputAction.CallbackContext _) =>
-			{
-				DetachIcepick(isLeftHand: false);
-			};
-		}
-	}
+    private void OnDisable()
+    {
+        // Unsubscribe BEFORE disabling the actions.
+        if (leftGrab != null)
+        {
+            leftGrab.performed -= OnLeftGrabPerformed;
+            leftGrab.canceled -= OnLeftGrabCanceled;
+
+            leftGrab.Disable();
+        }
+
+        if (rightGrab != null)
+        {
+            rightGrab.performed -= OnRightGrabPerformed;
+            rightGrab.canceled -= OnRightGrabCanceled;
+
+            rightGrab.Disable();
+        }
+
+        if ((leftHandAttached || rightHandAttached) &&
+            playerMovement != null)
+        {
+            DetachAllIcepicks();
+        }
+    }
 }

@@ -4570,6 +4570,10 @@ PrefabInstance:
       propertyPath: m_Size.z
       value: 10.49
       objectReference: {fileID: 0}
+    - target: {fileID: 7512686095513097954, guid: dd4ae7dd7609c4af5bf4211166d2cd78, type: 3}
+      propertyPath: m_OnClick.m_PersistentCalls.m_Calls.Array.size
+      value: 0
+      objectReference: {fileID: 0}
     - target: {fileID: 8479374859620021849, guid: dd4ae7dd7609c4af5bf4211166d2cd78, type: 3}
       propertyPath: m_Name
       value: Venture Forth
@@ -7158,6 +7162,68 @@ Transform:
   - {fileID: 1746672679126532576}
   m_Father: {fileID: 1675048316}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1001 &1994809345
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 2083321206}
+    m_Modifications:
+    - target: {fileID: 5035189705473903095, guid: 45afff530023142358a6ac11ca578e9d, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: -26.498001
+      objectReference: {fileID: 0}
+    - target: {fileID: 5035189705473903095, guid: 45afff530023142358a6ac11ca578e9d, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: -24.006012
+      objectReference: {fileID: 0}
+    - target: {fileID: 5035189705473903095, guid: 45afff530023142358a6ac11ca578e9d, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: 15.537998
+      objectReference: {fileID: 0}
+    - target: {fileID: 5035189705473903095, guid: 45afff530023142358a6ac11ca578e9d, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: 0.99907184
+      objectReference: {fileID: 0}
+    - target: {fileID: 5035189705473903095, guid: 45afff530023142358a6ac11ca578e9d, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: 0.0009647634
+      objectReference: {fileID: 0}
+    - target: {fileID: 5035189705473903095, guid: 45afff530023142358a6ac11ca578e9d, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: 0.004054723
+      objectReference: {fileID: 0}
+    - target: {fileID: 5035189705473903095, guid: 45afff530023142358a6ac11ca578e9d, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: -0.04287468
+      objectReference: {fileID: 0}
+    - target: {fileID: 5035189705473903095, guid: 45afff530023142358a6ac11ca578e9d, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: 0.13
+      objectReference: {fileID: 0}
+    - target: {fileID: 5035189705473903095, guid: 45afff530023142358a6ac11ca578e9d, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: 0.459
+      objectReference: {fileID: 0}
+    - target: {fileID: 5035189705473903095, guid: 45afff530023142358a6ac11ca578e9d, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: -4.914
+      objectReference: {fileID: 0}
+    - target: {fileID: 7347471784184561044, guid: 45afff530023142358a6ac11ca578e9d, type: 3}
+      propertyPath: m_Name
+      value: Refill Oxygen Tank Trigger
+      objectReference: {fileID: 0}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents: []
+  m_SourcePrefab: {fileID: 100100000, guid: 45afff530023142358a6ac11ca578e9d, type: 3}
+--- !u!4 &1994809346 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 5035189705473903095, guid: 45afff530023142358a6ac11ca578e9d, type: 3}
+  m_PrefabInstance: {fileID: 1994809345}
+  m_PrefabAsset: {fileID: 0}
 --- !u!1001 &2001429962
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -7689,6 +7755,7 @@ Transform:
   - {fileID: 715832838}
   - {fileID: 808694258}
   - {fileID: 281385263}
+  - {fileID: 1994809346}
   m_Father: {fileID: 1675048316}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!114 &2083321207

@@ -3,6 +3,7 @@ using UnityEngine.EventSystems;
 using UnityEngine.InputSystem;
 using UnityEngine.InputSystem.UI;
 using UnityEngine.UI;
+using UnityEngine.InputSystem.LowLevel;
 
 public class GamepadCursor : MonoBehaviour
 {
@@ -11,6 +12,11 @@ public class GamepadCursor : MonoBehaviour
     private VirtualMouseInput virtualMouseInput;
 
     public InputActionReference stickAction;
+
+    [Header("Cursor Boundaries")]
+
+    [SerializeField, Min(0f)]
+    private float cursorEdgePadding = 10f;
 
     private void Awake()
     {
@@ -32,6 +38,23 @@ public class GamepadCursor : MonoBehaviour
             return;
         }
 
+        // NEW: Do not modify inputs if the virtual mouse
+        // component is disabled.
+        if (!virtualMouseInput.isActiveAndEnabled)
+        {
+            virtualMouseUIImage.enabled = false;
+            return;
+        }
+
+        // NEW: Make sure the virtual mouse exists in the Input System.
+        Mouse virtualMouse = virtualMouseInput.virtualMouse;
+
+        if (virtualMouse == null || !virtualMouse.added)
+        {
+            virtualMouseUIImage.enabled = false;
+            return;
+        }
+
         bool isUsingController =
             KeyBindingManager.Instance.IsUsingController();
 
@@ -43,7 +66,6 @@ public class GamepadCursor : MonoBehaviour
 
         virtualMouseUIImage.enabled = showCursor;
 
-        // Handle controller cursor movement.
         InputAction moveAction =
             virtualMouseInput.stickAction.action;
 
@@ -59,12 +81,12 @@ public class GamepadCursor : MonoBehaviour
             }
         }
 
-        if (!showCursor || !virtualMouseInput.isActiveAndEnabled)
+        if (!showCursor)
         {
             return;
         }
 
-        // Check the Virtual Mouse Input's click action.
+        // Keep your existing controller click functionality.
         InputAction virtualClickAction =
             virtualMouseInput.leftButtonAction.action;
 
@@ -72,18 +94,18 @@ public class GamepadCursor : MonoBehaviour
             !virtualClickAction.enabled)
         {
             virtualClickAction.Enable();
-
-            Debug.Log("Virtual mouse click action re-enabled.");
         }
 
-        // Check the EventSystem's UI click action.
-        if (EventSystem.current != null)
+        // Only access an active EventSystem.
+        if (EventSystem.current != null &&
+            EventSystem.current.isActiveAndEnabled)
         {
             InputSystemUIInputModule uiInputModule =
                 EventSystem.current.currentInputModule
                 as InputSystemUIInputModule;
 
             if (uiInputModule != null &&
+                uiInputModule.isActiveAndEnabled &&
                 uiInputModule.leftClick != null)
             {
                 InputAction uiClickAction =
@@ -93,8 +115,6 @@ public class GamepadCursor : MonoBehaviour
                     !uiClickAction.enabled)
                 {
                     uiClickAction.Enable();
-
-                    Debug.Log("EventSystem click action re-enabled.");
                 }
             }
         }
@@ -139,19 +159,67 @@ public class GamepadCursor : MonoBehaviour
 
         canvas = canvas.rootCanvas;
 
-        // Read the actual position used for hovering and clicking.
+        // Read the actual virtual mouse position.
         Vector2 screenPosition =
             virtualMouse.position.ReadValue();
+
+        // Get the visible game and Canvas boundaries.
+        Rect canvasBounds = canvas.pixelRect;
+
+        float minX = Mathf.Max(0f, canvasBounds.xMin);
+        float maxX = Mathf.Min(Screen.width - 1f, canvasBounds.xMax);
+
+        float minY = Mathf.Max(0f, canvasBounds.yMin);
+        float maxY = Mathf.Min(Screen.height - 1f, canvasBounds.yMax);
+
+        if (maxX < minX || maxY < minY)
+        {
+            return;
+        }
+
+        // Prevent padding from exceeding the available area.
+        float paddingX = Mathf.Min(
+            cursorEdgePadding,
+            (maxX - minX) * 0.5f
+        );
+
+        float paddingY = Mathf.Min(
+            cursorEdgePadding,
+            (maxY - minY) * 0.5f
+        );
+
+        // Clamp the virtual mouse inside the game screen.
+        Vector2 clampedPosition = new Vector2(
+            Mathf.Clamp(
+                screenPosition.x,
+                minX + paddingX,
+                maxX - paddingX
+            ),
+            Mathf.Clamp(
+                screenPosition.y,
+                minY + paddingY,
+                maxY - paddingY
+            )
+        );
+
+        // Update the actual input position only when necessary.
+        if (screenPosition != clampedPosition)
+        {
+            InputState.Change(
+                virtualMouse.position,
+                clampedPosition
+            );
+        }
 
         Camera canvasCamera =
             canvas.renderMode == RenderMode.ScreenSpaceOverlay
             ? null
             : canvas.worldCamera;
 
-        // Convert screen coordinates into the parent's UI coordinates.
+        // Keep the visual cursor aligned with the actual input position.
         if (RectTransformUtility.ScreenPointToLocalPointInRectangle(
             parentRect,
-            screenPosition,
+            clampedPosition,
             canvasCamera,
             out Vector2 localPosition))
         {
