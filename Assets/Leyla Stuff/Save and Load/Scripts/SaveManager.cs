@@ -84,6 +84,13 @@ public class SaveManager : MonoBehaviour
         {
             CutsceneTracker.Instance.ClearCompletedCutscenes();
         }
+        // Clear previous journal progress.
+        if (PageTracker.Instance != null)
+        {
+            PageTracker.Instance.ClearPages();
+
+            Debug.Log("[Journal] Cleared pages for new game.");
+        }
     }
 
     public void SaveGame()
