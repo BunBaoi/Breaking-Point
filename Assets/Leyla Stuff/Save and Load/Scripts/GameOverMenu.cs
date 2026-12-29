@@ -95,6 +95,11 @@ public class GameOverMenu : MonoBehaviour
 			{
 				inventoryManager.enabled = false;
 			}
+            if (QTEManager.Instance != null)
+            {
+                QTEManager.Instance.CancelQTE();
+            }
+
             if (GameManager.Instance != null)
             {
                 // GameManager.Instance.RestoreInitialUIState();

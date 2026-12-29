@@ -225,6 +225,7 @@ MonoBehaviour:
   - Level3PlacedLetterForPhillip
   requiredBoolKeysFalse: []
   eventIdsDelay: 0.5
+  cinematicID: PlacingLetterCinematic
   inventoryManager: {fileID: 0}
   inventoryCanvas: {fileID: 0}
   dayNightCycle: {fileID: 0}
@@ -7187,6 +7188,7 @@ MonoBehaviour:
   requiredBoolKeysFalse:
   - Chapter2CinematicTriggered
   eventIdsDelay: 0.5
+  cinematicID: Chapter2Cinematic
   inventoryManager: {fileID: 0}
   inventoryCanvas: {fileID: 0}
   dayNightCycle: {fileID: 0}
@@ -7425,6 +7427,7 @@ MonoBehaviour:
   requiredBoolKeysTrue: []
   requiredBoolKeysFalse: []
   eventIdsDelay: 0.5
+  cinematicID: EndingFlashbackCinematic
   inventoryManager: {fileID: 0}
   inventoryCanvas: {fileID: 0}
   dayNightCycle: {fileID: 0}
@@ -14375,6 +14378,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   virtualMouseUIImage: {fileID: 1059930191270961322}
   stickAction: {fileID: 7065745417022825738, guid: 5ec57af691e024f5495721c1aec07891, type: 3}
+  cursorEdgePadding: 10
 --- !u!1 &4105692179694620932
 GameObject:
   m_ObjectHideFlags: 0
@@ -16661,6 +16665,7 @@ MonoBehaviour:
   requiredBoolKeysFalse:
   - Chapter1CinematicTriggered
   eventIdsDelay: 0.5
+  cinematicID: Chapter1Cinematic
   inventoryManager: {fileID: 0}
   inventoryCanvas: {fileID: 0}
   dayNightCycle: {fileID: 0}
@@ -22272,6 +22277,7 @@ MonoBehaviour:
   - Camp2WentToBed
   requiredBoolKeysFalse: []
   eventIdsDelay: 0.5
+  cinematicID: Chapter3Cinematic
   inventoryManager: {fileID: 0}
   inventoryCanvas: {fileID: 0}
   dayNightCycle: {fileID: 0}

@@ -79,6 +79,18 @@ public class CinematicSequence : MonoBehaviour
     [SerializeField]
     private float eventIdsDelay = 0.5f;
 
+    [Header("Completion Tracking")]
+    [SerializeField] private string cinematicID;
+
+    public bool CanTrackCompletion =>
+        !string.IsNullOrEmpty(cinematicID) && CutsceneTracker.Instance != null;
+
+    public bool HasCompleted =>
+        CanTrackCompletion &&
+        CutsceneTracker.Instance.IsCutsceneCompleted(cinematicID);
+
+    public bool IsPlaying { get; private set; }
+
     [Header("Other Scripts")]
     private PlayerMovement playerMovement;
 
@@ -153,6 +165,7 @@ public class CinematicSequence : MonoBehaviour
                 }
             }
             IsCinematicActive = true;
+            IsPlaying = true;
             StartCoroutine(PlayCinematic());
             if (!string.IsNullOrEmpty(cinematicData.pointA) && !string.IsNullOrEmpty(cinematicData.pointB))
             {
@@ -209,6 +222,23 @@ public class CinematicSequence : MonoBehaviour
 
     public bool AreConditionsMet()
     {
+        if (IsPlaying)
+        {
+            return false;
+        }
+
+        if (!string.IsNullOrEmpty(cinematicID) && !CanTrackCompletion)
+        {
+            Debug.LogWarning("CutsceneTracker is unavailable for cinematic: " + cinematicID);
+            return false;
+        }
+
+        if (HasCompleted)
+        {
+            Debug.Log("Cinematic '" + cinematicID + "' has already been completed.");
+            return false;
+        }
+
         foreach (string item in requiredBoolKeysTrue)
         {
             if (!BoolManager.Instance.GetBool(item))
@@ -585,6 +615,15 @@ public class CinematicSequence : MonoBehaviour
         SettingsManager.Instance.SetCinematicActive(isActive: false);
         canvas.gameObject.SetActive(value: false);
         IsCinematicActive = false;
+        IsPlaying = false;
+
+        // Save the completion only once the entire cinematic has finished.
+        if (CanTrackCompletion)
+        {
+            CutsceneTracker.Instance.MarkCutsceneAsCompleted(cinematicID);
+            Debug.Log("Cinematic completed: " + cinematicID);
+        }
+
         OnCinematicFinished?.Invoke();
         SaveManager.Instance.SaveGame();
     }

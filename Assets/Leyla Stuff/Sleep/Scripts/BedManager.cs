@@ -52,6 +52,9 @@ public class BedManager : MonoBehaviour
     [SerializeField]
     private CinematicSequence cinematicSequence;
 
+    // Keep the exact sequence that the bed subscribed to.
+    private CinematicSequence activeBedCinematic;
+
     [SerializeField]
     private CameraController cameraController;
 
@@ -357,7 +360,9 @@ public class BedManager : MonoBehaviour
             }
             if (interactAction.triggered && inTrigger)
             {
-                if (hitInfo.collider.CompareTag(bedTag) && !isInteracting)
+                if (hitInfo.collider.CompareTag(bedTag) && !isInteracting &&
+                    !CinematicSequence.IsCinematicActive &&
+                    (SaveManager.Instance == null || !SaveManager.Instance.IsLoadingGame))
                 {
                     Debug.Log("Bed detected! Starting interaction.");
                     bed = hitInfo.collider.transform;
@@ -441,19 +446,23 @@ public class BedManager : MonoBehaviour
         }
         yield return StartCoroutine(BlinkScreen());
 
+        yield return new WaitForSeconds(0.5f);
+
         bool canStartCinematic = CanStartCinematic();
         Debug.Log("[Bed] Blink finished. Bed cinematic conditions met: " + canStartCinematic);
 
-        if (canStartCinematic)
-        {
-            BoolManager.Instance.SetBool(boolKey, value: true);
-        }
-        yield return new WaitForSeconds(0.5f);
-
-        // Only wait for a cinematic if it actually started this time.
+        // Beds without an assigned cinematic can still set their normal sleep bool.
         if (canStartCinematic &&
-            BoolManager.Instance.GetBool(boolKey) &&
-            StartCinematicByTag(cinematicSequenceTag))
+            string.IsNullOrEmpty(cinematicSequenceTag) && cinematicSequence == null)
+        {
+            if (!string.IsNullOrEmpty(boolKey) && !BoolManager.Instance.GetBool(boolKey))
+            {
+                BoolManager.Instance.SetBool(boolKey, value: true);
+            }
+        }
+
+        // The bed's bool conditions AND the cinematic's completion must allow playback.
+        if (canStartCinematic && StartCinematicByTag(cinematicSequenceTag))
         {
             Debug.Log("[Bed] Cinematic started. Waiting for completion.");
             yield break;
@@ -498,47 +507,94 @@ public class BedManager : MonoBehaviour
 
     private bool StartCinematicByTag(string tag)
     {
-        if (string.IsNullOrEmpty(tag) || CinematicSequence.IsCinematicActive)
+        if (CinematicSequence.IsCinematicActive ||
+            (SaveManager.Instance != null && SaveManager.Instance.IsLoadingGame))
         {
             return false;
         }
 
-        GameObject gameObject = GameObject.FindWithTag(tag);
-        if (gameObject == null)
+        // Preserve the tag-based lookup, with the existing Inspector reference as a
+        // fallback when no tag is assigned.
+        CinematicSequence component = cinematicSequence;
+        if (!string.IsNullOrEmpty(tag))
         {
-            Debug.LogWarning("No GameObject found with tag: " + tag);
-            return false;
+            GameObject cinematicObject = GameObject.FindWithTag(tag);
+            component = cinematicObject != null
+                ? cinematicObject.GetComponent<CinematicSequence>()
+                : null;
         }
 
-        CinematicSequence component = gameObject.GetComponent<CinematicSequence>();
         if (component == null || !component.isActiveAndEnabled)
         {
-            Debug.LogWarning("No active CinematicSequence found with tag: " + tag);
+            if (!string.IsNullOrEmpty(tag) || cinematicSequence != null)
+            {
+                Debug.LogWarning("[Bed] No active CinematicSequence found for this bed.");
+            }
             return false;
         }
 
-        if (!component.AreConditionsMet())
+        // Never write a cinematic trigger bool or start a cinematic that is complete.
+        if (!component.CanTrackCompletion)
         {
-            Debug.Log("[Bed] Cinematic's own bool conditions not met.");
+            Debug.LogWarning("[Bed] Assign a cinematic ID and ensure CutsceneTracker exists.");
             return false;
         }
 
+        if (component.HasCompleted)
+        {
+            Debug.Log("[Bed] Cinematic already completed. Waking up normally.");
+            return false;
+        }
+
+        if (string.IsNullOrEmpty(boolKey))
+        {
+            Debug.LogWarning("[Bed] The cinematic trigger Bool Key is not assigned.");
+            return false;
+        }
+
+        // Subscribe before setting the trigger bool, in case setting it starts
+        // this same cinematic through another event.
+        activeBedCinematic = component;
         component.OnCinematicFinished -= RotatePlayerUpright;
         component.OnCinematicStarted -= FadeOutBlack;
         component.OnCinematicFinished += RotatePlayerUpright;
         component.OnCinematicStarted += FadeOutBlack;
 
-        component.StartCinematic();
+        if (!BoolManager.Instance.GetBool(boolKey))
+        {
+            BoolManager.Instance.SetBool(boolKey, value: true);
+        }
 
-        if (CinematicSequence.IsCinematicActive)
+        // The cinematic may require the bed's trigger bool to be true, so check
+        // its own conditions after setting that bool.
+        if (!component.IsPlaying &&
+            BoolManager.Instance.GetBool(boolKey) &&
+            !CinematicSequence.IsCinematicActive &&
+            component.AreConditionsMet())
+        {
+            component.StartCinematic();
+        }
+
+        // Only wait if this exact sequence started, not another cinematic.
+        if (component.IsPlaying)
         {
             return true;
         }
 
-        // No cinematic started, so do not leave callbacks registered.
-        component.OnCinematicFinished -= RotatePlayerUpright;
-        component.OnCinematicStarted -= FadeOutBlack;
+        ClearCinematicCallbacks();
+        Debug.Log("[Bed] Cinematic did not start. Waking up normally.");
         return false;
+    }
+
+    private void ClearCinematicCallbacks()
+    {
+        if (activeBedCinematic != null)
+        {
+            activeBedCinematic.OnCinematicFinished -= RotatePlayerUpright;
+            activeBedCinematic.OnCinematicStarted -= FadeOutBlack;
+        }
+
+        activeBedCinematic = null;
     }
 
     private bool CanStartCinematic()
@@ -562,25 +618,22 @@ public class BedManager : MonoBehaviour
 
     private void FadeOutBlack()
     {
+        if (activeBedCinematic != null)
+        {
+            activeBedCinematic.OnCinematicStarted -= FadeOutBlack;
+        }
+
         StartCoroutine(FadeOutBlackCoroutine());
     }
 
     private IEnumerator FadeOutBlackCoroutine()
     {
         yield return StartCoroutine(FadeScreen(fadeToBlack: false));
-        GameObject gameObject = GameObject.FindWithTag(cinematicSequenceTag);
-        if (gameObject != null)
-        {
-            CinematicSequence component = gameObject.GetComponent<CinematicSequence>();
-            if (component != null)
-            {
-                component.OnCinematicStarted -= FadeOutBlack;
-            }
-        }
     }
 
     private void RotatePlayerUpright()
     {
+        ClearCinematicCallbacks();
         StartCoroutine(RotatePlayerUprightCoroutine());
     }
 
@@ -598,15 +651,6 @@ public class BedManager : MonoBehaviour
             playerMovement.SetMovementState(state: false);
             player.rotation = Quaternion.Slerp(player.rotation, uprightRotation, rotationSpeed * Time.deltaTime);
             yield return null;
-        }
-        GameObject gameObject = GameObject.FindWithTag(cinematicSequenceTag);
-        if (gameObject != null)
-        {
-            CinematicSequence component = gameObject.GetComponent<CinematicSequence>();
-            if (component != null)
-            {
-                component.OnCinematicFinished -= RotatePlayerUpright;
-            }
         }
         PlayerStats.Instance.ReplenishEnergy(100f);
         PlayerStats.Instance.FadeIn();
@@ -626,6 +670,11 @@ public class BedManager : MonoBehaviour
         DayNightCycle.Instance.StartTime();
         hasSetTime = false;
         isInteracting = false;
+    }
+
+    private void OnDestroy()
+    {
+        ClearCinematicCallbacks();
     }
 
     private IEnumerator BlinkScreen()
