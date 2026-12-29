@@ -24,6 +24,9 @@ public class SaveManager : MonoBehaviour
     [SerializeField]
     private float rotationSpeed = 100f;
 
+    [Header("Conditional Object Removal")]
+    [SerializeField] private string removePhillipBoolKey;
+
     private bool loadInProgress;
     public bool IsLoadingGame => loadInProgress;
 
@@ -431,6 +434,9 @@ public class SaveManager : MonoBehaviour
         }
         TipManager.Instance.SetShownTipIDs(data.shownTipIDs);
         InventoryManager.Instance.LoadInventory(data.inventoryItems);
+
+        RemovePhillipIfRequired();
+
         PlayerStats.Instance.IsAlive = true;
         if (DialogueManager.Instance != null)
         {
@@ -439,5 +445,37 @@ public class SaveManager : MonoBehaviour
         StartCoroutine(FadeFromBlack(2f));
         loadInProgress = false;
         Debug.Log("Game loaded.");
+    }
+
+    private void RemovePhillipIfRequired()
+    {
+        if (BoolManager.Instance == null ||
+            string.IsNullOrEmpty(removePhillipBoolKey))
+        {
+            return;
+        }
+
+        if (!BoolManager.Instance.GetBool(removePhillipBoolKey))
+        {
+            return;
+        }
+
+        // Search only the currently loaded scene, including inactive objects.
+        Scene currentScene = SceneManager.GetActiveScene();
+
+        foreach (GameObject root in currentScene.GetRootGameObjects())
+        {
+            foreach (Transform child in root.GetComponentsInChildren<Transform>(true))
+            {
+                if (child.CompareTag("Phillip"))
+                {
+                    child.gameObject.SetActive(false);
+                    Destroy(child.gameObject);
+
+                    Debug.Log("Phillip removed because " +
+                              removePhillipBoolKey + " is true.");
+                }
+            }
+        }
     }
 }
