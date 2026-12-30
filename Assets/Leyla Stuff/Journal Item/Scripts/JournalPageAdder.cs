@@ -15,7 +15,7 @@ public class JournalPageAdder : MonoBehaviour
 
 	public void AddObjectivesPage(ObjectivesPage objectivesPage)
 	{
-		if (pageTracker != null && objectivesPage != null)
+		if (PageTracker.Instance != null && objectivesPage != null)
 		{
 			PageTracker.Instance.AddPage(objectivesPage);
 		}

@@ -193,14 +193,21 @@ public class QTEManager : MonoBehaviour
                 continue;
             }
 
-            // Always prioritise the correct QTE button.
+            // NEW: Opening Settings should never fail a QTE.
+            if (SettingsManager.Instance != null &&
+                SettingsManager.Instance.IsPauseInput(control))
+            {
+                continue;
+            }
+
+            // Prioritise the correct QTE button.
             if (InputControlPath.Matches(expectedBindingPath, control))
             {
                 correctButtonPressed = true;
                 continue;
             }
 
-            // Ignore controls assigned to the Player Movement action map.
+            // Ignore controls assigned to Player Movement.
             if (IsIgnoredMovementInput(control))
             {
                 continue;
@@ -470,6 +477,13 @@ public class QTEManager : MonoBehaviour
         if (nextTrigger != null)
         {
             yield return new WaitForSeconds(0.2f);
+
+            // NEW: Wait until the game is unpaused before
+            // attempting to start the next QTE.
+            while (qteSequenceActive && Time.timeScale <= 0f)
+            {
+                yield return null;
+            }
 
             if (qteSequenceActive &&
                 (nextTrigger == null || !nextTrigger.TryTriggerManually()))

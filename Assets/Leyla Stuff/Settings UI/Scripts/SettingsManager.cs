@@ -835,4 +835,22 @@ public class SettingsManager : MonoBehaviour
 		menuMusicBus.setVolume(value);
 		PlayerPrefs.SetFloat("MenuMusicVolume", value);
 	}
+
+    public bool IsPauseInput(InputControl control)
+    {
+        if (pauseAction == null || control == null)
+        {
+            return false;
+        }
+
+        foreach (InputControl pauseControl in pauseAction.controls)
+        {
+            if (pauseControl == control)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
 }

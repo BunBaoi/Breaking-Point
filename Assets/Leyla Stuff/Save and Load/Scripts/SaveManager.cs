@@ -147,6 +147,12 @@ public class SaveManager : MonoBehaviour
         foreach (JournalPage page in PageTracker.Instance.Pages)
         {
             saveData.journalPageIDs.Add(page.pageID);
+
+            Debug.Log(
+       $"[Journal Saving] Title: {page.pageTitle} | " +
+       $"ID: {page.pageID} | " +
+       $"Frame: {Time.frameCount}"
+   );
         }
         foreach (string allDialogueID in DialogueManager.Instance.GetAllDialogueIDs())
         {
@@ -408,10 +414,18 @@ public class SaveManager : MonoBehaviour
             if (journalPage != null)
             {
                 PageTracker.Instance.AddPage(journalPage);
+
+                Debug.Log(
+                    $"[Journal Restored] Title: {journalPage.pageTitle} | " +
+                    $"ID: {journalPage.pageID}"
+                );
             }
             else
             {
-                Debug.LogWarning("JournalPage with ID " + journalPageID + " not found.");
+                Debug.LogError(
+                    $"[Journal Missing] Could not find page with ID: " +
+                    journalPageID
+                );
             }
         }
         PlayerStats component2 = GameObject.FindGameObjectWithTag("Player").GetComponent<PlayerStats>();
